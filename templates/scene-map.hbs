@@ -86,8 +86,8 @@
           <input type="checkbox" data-role="route-visibility" {{#if routeMenu.playerVisible}}checked{{/if}}>
           <span>Visible to players</span>
         </label>
-        <p>{{#if routeMenu.playerVisible}}Solid line: players see and can click this route's edge markers.{{else}}Dashed line: only the GM sees and can use this route.{{/if}}</p>
-        <p>Applies in both directions. A player click moves the whole group through an online GM. Markers and movement follow the places' positions on the map.</p>
+        <p>{{#if routeMenu.playerVisible}}A solid line shows the route to players. Hover over its arrow to see the destination name.{{else}}A dashed line hides the route arrow from players.{{/if}}</p>
+        <p>Only the GM can click an arrow to move the group. This setting applies in both directions.</p>
       </div>
     {{/if}}
     {{#unless hasNodes}}

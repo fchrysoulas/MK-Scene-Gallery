@@ -1,6 +1,5 @@
 import { MODULE_ID } from "./settings.js";
-import { getAssignedSceneMap } from "./sceneMapData.js";
-import { getSceneBackground } from "./sceneBackground.js";
+import { getAssignedSceneMap, getSceneMapImagePath } from "./sceneMapData.js";
 import { waitForTransitionResource } from "./animation.js";
 
 const PRELOAD_CACHE_MS = 60000;
@@ -30,7 +29,7 @@ function linkedPreloads(scene) {
       // Every client runs this locally. No broadcast is needed in v13 or v14.
       tasks.set(key, { label: destination.name || destination.id, load: () => game.scenes.preload(destination.id) });
     }
-    image(target.sceneState?.background.src || (destination ? getSceneBackground(destination)?.path : target.path));
+    image(getSceneMapImagePath(target, destination, map));
     for (const token of target.tokens) image(token.tokenData?.texture?.src || token.img);
   }
   return Array.from(tasks, ([key, task]) => ({ key, ...task }));

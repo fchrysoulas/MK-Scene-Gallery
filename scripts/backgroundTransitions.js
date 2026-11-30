@@ -1,6 +1,7 @@
 import {
   DEFAULT_BACKGROUND_TRANSITION_MS,
-  MODULE_ID
+  MODULE_ID,
+  RETURN_IMAGE_FLAG
 } from "./settings.js";
 import {
   createTransitionFilter,
@@ -418,6 +419,10 @@ function emitTransitionStart(document, path, transitionId, duration, effect) {
 
 export function updateBackgroundDocumentWithTransition(document, changes, options = {}) {
   const { changed, path } = readBackgroundSourceChange(changes);
+  const returnImage = options[MODULE_ID]?.[RETURN_IMAGE_FLAG];
+  if (changed && typeof returnImage === "string" && typeof document.getFlag(MODULE_ID, RETURN_IMAGE_FLAG) !== "string") {
+    changes = { ...changes, [`flags.${MODULE_ID}.${RETURN_IMAGE_FLAG}`]: returnImage };
+  }
   if (!changed || hasTransitionBypass(options)) {
     return document.update(changes, options);
   }

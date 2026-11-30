@@ -1,11 +1,11 @@
-import { MODULE_ID } from "./settings.js";
-import { getAssignedSceneMap, getSceneMapDirection, normalizeSceneMaps, writeSceneMaps } from "./sceneMapData.js";
+import { MODULE_ID, RETURN_IMAGE_FLAG } from "./settings.js";
+import { getAssignedSceneMap, getSceneMapDirection, getSceneMapImagePath, normalizeSceneMaps, writeSceneMaps } from "./sceneMapData.js";
 import { applySceneMapState, restoreSceneMapView } from "./sceneMapState.js";
-import { cleanSceneMapToken, getSceneMapTokenSource, loadSceneMapTokens } from "./sceneMapTokens.js";
+import { cleanSceneMapToken, getSceneMapTokenSource, loadSceneMapTokens, prepareSceneMapTokens } from "./sceneMapTokens.js";
 import { withSceneTransition } from "./sceneTransitions.js";
 import { waitForTransitionResource } from "./animation.js";
-import { getSceneBackground } from "./sceneBackground.js";
-import { getFadeToBlackBeforeTransition } from "./backgroundTransitions.js";
+import { getSceneBackgroundDocument } from "./sceneBackground.js";
+import { getFadeToBlackBeforeTransition, updateBackgroundDocumentWithTransition } from "./backgroundTransitions.js";
 
 let travelQueue = Promise.resolve();
 
@@ -51,22 +51,42 @@ export function travelSceneMap({ mapId, nodeId, scene, gallery, fromNodeId }) {
     const direction = link ? getSceneMapDirection(from, node) : null;
     const destination = node.sceneId ? game.scenes.get(node.sceneId) : scene;
     if (!destination) throw new Error("Open a Foundry Scene before traveling to this place.");
-    // A Scene's explicit assignment is never silently replaced by travel.
-    const destinationMapId = destination.getFlag(MODULE_ID, "sceneMap")?.mapId;
     if (!gallery) {
       const { MediaGalleryApp } = await import("./app.js");
       gallery = new MediaGalleryApp();
     }
-    const imagePath = node.sceneState?.background.src || (node.sceneId ? getSceneBackground(destination)?.path : node.path);
-    if (imagePath && typeof foundry.canvas?.loadTexture === "function") {
-      await waitForTransitionResource(foundry.canvas.loadTexture(imagePath));
+    const background = getSceneBackgroundDocument(destination);
+    const imagePath = getSceneMapImagePath(node, destination, map);
+    if (imagePath) {
+      try {
+        const texture = await waitForTransitionResource(foundry.canvas.loadTexture(imagePath));
+        if (!texture) throw new Error("The texture loader returned no image.");
+      } catch (cause) {
+        throw new Error(`Could not load the destination image: ${imagePath}`, { cause });
+      }
     }
     await captureSceneMapTokens(scene);
     if (destination.id !== scene?.id) await captureSceneMapTokens(destination);
+    const latestNode = normalizeSceneMaps(game.settings.get(MODULE_ID, "sceneMaps"))
+      .find((entry) => entry.id === mapId)?.nodes.find((entry) => entry.id === nodeId);
+    if (!latestNode) throw new Error("This Scene Map place was removed while traveling.");
+    const tokens = await prepareSceneMapTokens(destination, latestNode);
     validateRoute();
     const useSceneTransition = !!(direction || node.sceneId || getFadeToBlackBeforeTransition());
     const updateOptions = useSceneTransition ? { [MODULE_ID]: { skipBackgroundTransition: true } } : {};
     const load = async () => {
+      validateRoute();
+      if (destination.id === scene?.id && getSceneBackgroundDocument(destination) !== background) {
+        throw new Error("The viewed Level changed. Choose a route from the current Level.");
+      }
+      const departure = background?.getFlag(MODULE_ID, RETURN_IMAGE_FLAG);
+      if (!node.sceneId && typeof departure !== "string") {
+        const native = map.nodes.find((entry) => entry.sceneId === destination.id && !entry.sceneState);
+        if (native) {
+          updateOptions[MODULE_ID] ??= {};
+          updateOptions[MODULE_ID][RETURN_IMAGE_FLAG] = getSceneMapImagePath(native, destination, map);
+        }
+      }
       if (node.sceneId) {
         await destination.activate();
         await destination.view();
@@ -74,14 +94,23 @@ export function travelSceneMap({ mapId, nodeId, scene, gallery, fromNodeId }) {
       if (node.sceneState) {
         await applySceneMapState(destination, node.sceneState, { updateOptions });
         if (node.sceneState.background.src) await gallery._recordRecentlyDisplayed(node.sceneState.background.src);
+        const restored = getSceneBackgroundDocument(destination);
+        if (node.sceneId && typeof restored.getFlag(MODULE_ID, RETURN_IMAGE_FLAG) === "string") {
+          await restored.unsetFlag(MODULE_ID, RETURN_IMAGE_FLAG);
+        }
+      } else if (node.sceneId && background && (typeof departure === "string" || imagePath !== (background.background?.src || ""))) {
+        // Clear the return image in the same native update that restores it.
+        const restored = await updateBackgroundDocumentWithTransition(background, {
+          "background.src": imagePath || (background.documentName === "Level" ? "" : null),
+          [`flags.${MODULE_ID}.-=${RETURN_IMAGE_FLAG}`]: null
+        }, updateOptions);
+        if (!restored) throw new Error("The native Scene artwork could not be restored.");
       } else if (!node.sceneId && !await gallery._displayImage(node.path, destination, updateOptions)) {
         throw new Error("The destination image could not be displayed.");
       }
-      const latestNode = normalizeSceneMaps(game.settings.get(MODULE_ID, "sceneMaps"))
-        .find((entry) => entry.id === mapId)?.nodes.find((entry) => entry.id === nodeId);
-      if (!latestNode) throw new Error("This Scene Map place was removed while traveling.");
-      await loadSceneMapTokens(destination, mapId, latestNode);
+      await loadSceneMapTokens(destination, mapId, latestNode, tokens);
       if (node.sceneState) await restoreSceneMapView(destination, node.sceneState);
+      const destinationMapId = getAssignedSceneMap(destination).map?.id;
       if (destinationMapId === mapId || (fromNodeId && !destinationMapId)) {
         await destination.setFlag(MODULE_ID, "sceneMap", { mapId, nodeId });
       }
@@ -93,7 +122,8 @@ export function travelSceneMap({ mapId, nodeId, scene, gallery, fromNodeId }) {
     };
     return useSceneTransition
       ? withSceneTransition(destination, load, {
-        direction, sourceSceneId: direction ? scene?.id : null, path: imagePath, allowSameScene: !node.sceneId
+        direction, sourceSceneId: direction || !node.sceneId ? scene?.id : null, path: imagePath, allowSameScene: !node.sceneId,
+        levelId: destination.id === scene?.id && background?.documentName === "Level" ? background.id : null
       }) : load();
   };
   const result = travelQueue.then(operation, operation);

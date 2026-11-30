@@ -106,6 +106,11 @@ async function waitForSceneView(record) {
   let stableFrames = 0;
   while (!record.destroyed && performance.now() - started < SCENE_READY_TIMEOUT_MS) {
     const activeCanvas = globalThis.canvas;
+    if (record.levelId && activeCanvas?.ready && !activeCanvas.loading
+      && activeCanvas.scene?.id === record.sceneId && activeCanvas.level?.id !== record.levelId) {
+      destroyTransition(record);
+      return null;
+    }
     // In v14 canvasReady fires before Foundry's native transition unhides root.
     if (activeCanvas?.ready && !activeCanvas.loading && activeCanvas.scene?.id === record.sceneId
       && activeCanvas.root?.visible !== false && matchesTransitionTarget(record, activeCanvas)) {
@@ -121,6 +126,9 @@ function matchesTransitionTarget(record, activeCanvas) {
   if (record.levelId && activeCanvas.level?.id !== record.levelId) return false;
   if (target.width && activeCanvas.dimensions?.sceneWidth !== target.width) return false;
   if (target.height && activeCanvas.dimensions?.sceneHeight !== target.height) return false;
+  // On a native Scene switch, Foundry can choose a different destination
+  // Level for each user. Its ready canvas supplies that user's incoming view.
+  if (target.levelId && activeCanvas.level?.id !== target.levelId) return true;
   if (target.path === undefined) return true;
   const document = getSceneBackgroundDocument(activeCanvas.scene);
   if ((document?.background?.src || null) !== target.path) return false;
@@ -135,6 +143,7 @@ function matchesTransitionTarget(record, activeCanvas) {
 
 function setTransitionTarget(record, target) {
   if (!record || !target || typeof target !== "object") return;
+  if (typeof target.levelId === "string") record.target.levelId = target.levelId;
   for (const key of ["width", "height"]) {
     if (Number.isFinite(target[key]) && target[key] > 0) record.target[key] = target[key];
   }
@@ -154,7 +163,8 @@ function setTransitionTarget(record, target) {
 
 function getTransitionTarget(scene, path) {
   const document = getSceneBackgroundDocument(scene);
-  return { path: document ? document.background?.src || null : path, width: scene.width, height: scene.height };
+  return { path: document ? document.background?.src || null : path, width: scene.width, height: scene.height,
+    levelId: document?.documentName === "Level" ? document.id : null };
 }
 
 function prepareSceneTransition(id, sceneId, effect, direction = null, sourceSceneId = null, path = null, {

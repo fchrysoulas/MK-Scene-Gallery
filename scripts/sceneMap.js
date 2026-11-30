@@ -1,7 +1,7 @@
 import { MODULE_ID } from "./settings.js";
 import { getMediaType } from "./fileIndex.js";
 import { getSceneBackground } from "./sceneBackground.js";
-import { getAssignedSceneMap, normalizeSceneMaps, removeSceneMapNode, toggleSceneMapLink, writeSceneMaps } from "./sceneMapData.js";
+import { getAssignedSceneMap, getSceneMapImagePath, normalizeSceneMaps, removeSceneMapNode, toggleSceneMapLink, writeSceneMaps } from "./sceneMapData.js";
 import { captureSceneMapState } from "./sceneMapState.js";
 import { travelSceneMap } from "./sceneMapTravel.js";
 import {
@@ -409,8 +409,7 @@ export class SceneMapApp extends HandlebarsApplicationMixin(ApplicationV2) {
 
   _nodeData(node, map) {
     const scene = node.sceneId ? game.scenes.get(node.sceneId) : null;
-    const path = node.sceneState ? node.sceneState.background.src || ""
-      : node.sceneId ? getSceneBackground(scene)?.path ?? node.path : node.path;
+    const path = getSceneMapImagePath(node, scene, map);
     const metadata = game.settings.get(MODULE_ID, "imageMetadata")?.[path];
     const titles = game.settings.get(MODULE_ID, "imageTitles");
     let fileName = path.split("/").pop() || "Scene";
@@ -508,6 +507,9 @@ export class SceneMapApp extends HandlebarsApplicationMixin(ApplicationV2) {
         mapId: map.id, nodeId: id, scene: this.gallery?._getSelectedScene(), gallery: this.gallery
       });
       if (moved) ui.notifications.info(`Group moved to ${this._nodeData(node, map).label}.`);
+    } catch (error) {
+      console.error(`${MODULE_ID} | Could not travel to the Scene Map place`, error);
+      ui.notifications.error(error.message || "Could not travel to this place.");
     } finally {
       this._travelPending = false;
       this.element?.classList.remove("is-traveling");

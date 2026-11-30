@@ -1,6 +1,6 @@
 import { normalizeSceneMapState } from "./sceneMapState.js";
-import { MODULE_ID } from "./settings.js";
-import { getSceneBackground } from "./sceneBackground.js";
+import { MODULE_ID, RETURN_IMAGE_FLAG } from "./settings.js";
+import { getSceneBackground, getSceneBackgroundDocument } from "./sceneBackground.js";
 import { normalizeSceneMapDirection } from "./sceneMapGeometry.js";
 
 let saveQueue = Promise.resolve();
@@ -36,13 +36,34 @@ export function getSceneMapDirection(from, to) {
   return normalizeSceneMapDirection({ x: to.x - from.x, y: to.y - from.y });
 }
 
+// Keep return artwork on the document whose background is temporarily replaced
+// (a Scene in v13 or a particular Level in v14). An empty string is valid art.
+export function getSceneMapImagePath(node, scene, map) {
+  if (node.sceneState) return node.sceneState.background.src || "";
+  if (!node.sceneId || !scene) return node.path;
+  const document = getSceneBackgroundDocument(scene);
+  const original = document?.getFlag(MODULE_ID, RETURN_IMAGE_FLAG);
+  if (typeof original === "string") return original;
+  const live = document?.background?.src || "";
+  // Older single-level maps already visiting an image have no departure flag.
+  // Recover the native node's recorded path only if that image is still live.
+  const assignment = scene.getFlag(MODULE_ID, "sceneMap");
+  if (map && assignment?.mapId === map.id && assignment.nodeId !== node.id && (scene.levels?.size ?? 1) <= 1) {
+    const current = map.nodes.find((entry) => entry.id === assignment.nodeId);
+    if (current && !current.sceneId && live === getSceneMapImagePath(current)) return node.path;
+  }
+  return live;
+}
+
 export function getSceneMapNodeLabel(node) {
+  const scene = node.sceneId && game.scenes.get(node.sceneId);
+  if (scene) return (!game.user.isGM && scene.navName?.trim()) || scene.name;
   const path = node.sceneState?.background.src || node.path;
   const metadata = game.settings.get(MODULE_ID, "imageMetadata")?.[path];
   const title = game.settings.get(MODULE_ID, "imageTitles")?.[path];
   let name = path.split("/").pop() || "Scene";
   try { name = decodeURIComponent(name); } catch { /* Keep the original file name. */ }
-  return game.scenes.get(node.sceneId)?.name || metadata?.title || title || name;
+  return metadata?.title || title || name;
 }
 
 // Scene Maps store Foundry data paths and Scene IDs, never operating-system paths.

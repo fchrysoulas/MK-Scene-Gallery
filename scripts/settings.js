@@ -1,6 +1,7 @@
 import { TRANSITION_EFFECTS } from "./transitionEffects.js";
 
 export const MODULE_ID = "mk-scene-gallery";
+export const RETURN_IMAGE_FLAG = "sceneMapReturnImage";
 export const LEGACY_MODULE_ID = "share-media-gallery";
 export const DEFAULT_PAGE_SIZE = 30;
 export const DEFAULT_GRID_SIZE_MAX = 300;
