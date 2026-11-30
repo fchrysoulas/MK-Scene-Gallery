@@ -1,0 +1,12 @@
+<fieldset data-mg-scene-view-bounds>
+  <legend>MK-Scene-Gallery — Scene view</legend>
+  <div class="form-group">
+    <label>Keep view within Scene</label>
+    <div class="form-fields">
+      <select name="{{fieldName}}" aria-label="Keep view within Scene">
+        {{#each options}}<option value="{{value}}" {{#if selected}}selected{{/if}}>{{label}}</option>{{/each}}
+      </select>
+    </div>
+    <p class="hint">Limit panning and zooming out to this Scene's bounds, including padding, for GMs and players. Zooming in and panning within the bounds remain available.</p>
+  </div>
+</fieldset>

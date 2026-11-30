@@ -2,6 +2,52 @@
 
 All notable changes to MK-Scene-Gallery are documented here.
 
+## Unreleased
+
+- Restrict route buttons to GMs. Show arrow-only markers with destination names
+  on hover; player-visible routes remain passive markers for players.
+- Preload directly connected Scenes, image places, and saved character images
+  on every client after arrival, with a bounded queue and recent-request reuse.
+
+- Wait for the intended image and Scene dimensions to be drawn on every client,
+  including routes between images in the same Scene. Share the initiating GM's
+  animation duration with players while preserving local effect opt-outs.
+
+- Keep the current image visible while removing only its decorative blur for
+  route travel. Move both images against black, then fade in the destination's
+  blur after movement finishes. Preserve native images, tokens, lighting, and
+  player fog, and refresh backdrops before taking snapshots.
+
+- Wait for each player's canvas and native transition to finish before revealing
+  a destination. Composite fades and route slides in the browser, prepare
+  filtered textures before animation, and recover smoothly from loading stalls.
+
+- Fade the incoming Scene in as it slides into place during connected travel.
+
+- Add an optional background fade around Scene and background-image transitions.
+  Retain the previous fade-to-black option's saved choice.
+- Highlight selected and focused link lines directly, without a rectangular
+  browser focus outline around diagonal routes.
+- Edit player visibility from a dropdown on each Scene Map link line. Show
+  visible routes as solid lines and hidden routes as dashed lines. New links
+  start hidden until enabled individually.
+- Keep pan and zoom within the full padded Scene bounds for GMs and players,
+  with a module default and a per-Scene override in Scene configuration.
+- Automatically fit all places when opening, restoring, or switching Scene Maps,
+  including layouts that need to zoom out below the usual manual zoom limit.
+- Give each Scene a persistent blurred image behind its native background,
+  fading to black at the viewport edges while remaining below tokens, lighting,
+  and fog. Route slides restore the destination blur after movement finishes.
+
+- Assign one Scene Map to each Foundry Scene and show connected places as edge
+  markers on the active Scene. GMs choose per-link player visibility and can use
+  hidden routes themselves.
+- Recheck the current place and connection before GM marker travel applies
+  saved Scene state and tokens.
+- Place and rotate route markers at the actual angle between linked places,
+  including diagonal routes. Slide Scenes along that same angle, moving the
+  outgoing Scene away while its destination enters from the linked direction.
+
 ## 0.15.1
 
 - Window gallery thumbnails to the viewport with buffered rows and reusable

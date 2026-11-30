@@ -18,6 +18,7 @@
     <button type="button" data-action="add-scene" {{#unless hasMap}}disabled{{/unless}}><i class="fas fa-map" aria-hidden="true"></i> Add Scene</button>
   </header>
   <div class="mg-map-tools">
+    <button type="button" data-action="assign-map" title="Assign one Scene Map to the selected Foundry Scene">Assign to Scene</button>
     <button type="button" data-action="link-mode" class="{{#if linkMode}}is-active{{/if}}" aria-pressed="{{#if linkMode}}true{{else}}false{{/if}}" {{#unless hasNodes}}disabled{{/unless}}>
       <i class="fas {{#if linkMode}}fa-check{{else}}fa-link{{/if}}" aria-hidden="true"></i> {{#if linkMode}}Done linking{{else}}Link images{{/if}}
     </button>
@@ -30,9 +31,16 @@
   <div class="mg-map-body">
     <section class="mg-map-viewport {{#if linkMode}}is-linking{{/if}}" aria-label="Scene Map canvas" tabindex="0">
     <div class="mg-map-world">
-      <svg class="mg-map-links" width="1" height="1" aria-hidden="true">
+      <svg class="mg-map-links" width="1" height="1" role="group" aria-label="Scene connections">
         {{#each links}}
-          <line x1="{{x1}}" y1="{{y1}}" x2="{{x2}}" y2="{{y2}}" class="{{#if traveled}}is-traveled{{/if}}" />
+          <g class="mg-map-link {{#if traveled}}is-traveled{{/if}} {{#if playerVisible}}is-player-visible{{/if}}"
+            data-action="edit-route" data-from="{{from}}" data-to="{{to}}" role="button" tabindex="0"
+            aria-label="Route settings: {{label}}. {{#if playerVisible}}Visible to players{{else}}Hidden from players{{/if}}"
+            aria-haspopup="dialog" aria-expanded="{{#if menuOpen}}true{{else}}false{{/if}}" aria-controls="mg-map-route-menu">
+            <title>{{label}} — {{#if playerVisible}}Visible to players{{else}}Hidden from players{{/if}}</title>
+            <line class="mg-map-link-hit" x1="{{x1}}" y1="{{y1}}" x2="{{x2}}" y2="{{y2}}" />
+            <line class="mg-map-link-stroke" x1="{{x1}}" y1="{{y1}}" x2="{{x2}}" y2="{{y2}}" />
+          </g>
         {{/each}}
       </svg>
       {{#each nodes}}
@@ -67,6 +75,21 @@
         </article>
       {{/each}}
     </div>
+    {{#if routeMenu}}
+      <div class="mg-map-route-menu" id="mg-map-route-menu" role="dialog" aria-label="Route settings"
+        style="left: {{routeMenu.x}}px; top: {{routeMenu.y}}px;">
+        <header>
+          <strong>{{routeMenu.label}}</strong>
+          <button type="button" data-action="close-route" aria-label="Close route settings" title="Close route settings"><i class="fas fa-xmark" aria-hidden="true"></i></button>
+        </header>
+        <label class="mg-map-route-visibility">
+          <input type="checkbox" data-role="route-visibility" {{#if routeMenu.playerVisible}}checked{{/if}}>
+          <span>Visible to players</span>
+        </label>
+        <p>{{#if routeMenu.playerVisible}}A solid line shows the route to players. Hover over its arrow to see the destination name.{{else}}A dashed line hides the route arrow from players.{{/if}}</p>
+        <p>Only the GM can click an arrow to move the group. This setting applies in both directions.</p>
+      </div>
+    {{/if}}
     {{#unless hasNodes}}
       <div class="mg-map-empty">
         <i class="fas fa-diagram-project" aria-hidden="true"></i>
@@ -105,6 +128,6 @@
   <footer class="mg-map-status">
     <span><i class="fas fa-people-group" aria-hidden="true"></i> Group: <strong>{{partyLabel}}</strong></span>
     <span>{{nodeCount}} places &middot; {{linkCount}} connections</span>
-    <span title="Image nodes change the selected/viewed Scene's background. Foundry Scene nodes activate their linked Scene.">Selected Scene: <strong>{{selectedScene}}</strong></span>
+    <span title="Image nodes change the selected/viewed Scene's background. Foundry Scene nodes activate their linked Scene.">Selected Scene: <strong>{{selectedScene}}</strong> &middot; Assigned map: <strong>{{assignedMapName}}</strong></span>
   </footer>
 </div>

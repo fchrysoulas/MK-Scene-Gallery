@@ -71,24 +71,37 @@ function initialPosition(scene, data, index) {
   };
 }
 
-export async function loadSceneMapTokens(scene, mapId, node) {
+export async function prepareSceneMapTokens(scene, node) {
   if (!game.user?.isGM || !scene?.isOwner) throw new Error("You cannot place tokens on this Scene.");
-  const existing = Array.from(scene.tokens ?? []);
-  const attachments = node.tokens ?? [];
-  const pending = [];
   const actors = new Map();
-  for (const [index, attachment] of attachments.entries()) {
+  const prepared = [];
+  for (const attachment of node.tokens) {
+    try {
+      if (!actors.has(attachment.actorUuid)) actors.set(attachment.actorUuid, await resolveActor(attachment.actorUuid));
+      const actor = actors.get(attachment.actorUuid);
+      const token = await actor.getTokenDocument(attachment.tokenData ?? {}, { parent: scene });
+      const data = cleanSceneMapToken(token.toObject());
+      data.actorId = actor.id;
+      prepared.push({ attachment, data });
+    } catch (cause) {
+      throw new Error(`Could not prepare attached character "${attachment.name}" (${attachment.actorUuid}).`, { cause });
+    }
+  }
+  return prepared;
+}
+
+export async function loadSceneMapTokens(scene, mapId, node, prepared) {
+  if (!game.user?.isGM || !scene?.isOwner) throw new Error("You cannot place tokens on this Scene.");
+  prepared ??= await prepareSceneMapTokens(scene, node);
+  const existing = Array.from(scene.tokens ?? []);
+  const pending = [];
+  for (const [index, { attachment, data }] of prepared.entries()) {
     // Revisiting preserves tokens already on this node, including moves and Actor changes.
     if (existing.some((token) => {
       const source = getSceneMapTokenSource(token);
       return (source?.mapId === mapId && source?.nodeId === node.id && source?.id === attachment.id)
         || (!source && token.uuid === attachment.sourceTokenUuid);
     })) continue;
-    if (!actors.has(attachment.actorUuid)) actors.set(attachment.actorUuid, await resolveActor(attachment.actorUuid));
-    const actor = actors.get(attachment.actorUuid);
-    const document = await actor.getTokenDocument(attachment.tokenData ?? {}, { parent: scene });
-    const data = cleanSceneMapToken(document.toObject());
-    data.actorId = actor.id;
     if (!attachment.tokenData) Object.assign(data, initialPosition(scene, data, index));
     if (Number(game.release?.generation) >= 14) data.level = getSceneBackgroundDocument(scene)?.id;
     data.flags ??= {};
@@ -104,7 +117,7 @@ export async function loadSceneMapTokens(scene, mapId, node) {
   const stale = existing.filter((token) => {
     const source = getSceneMapTokenSource(token);
     return source && (source.mapId !== mapId || source.nodeId !== node.id
-      || !attachments.some((attachment) => attachment.id === source.id));
+      || !node.tokens.some((attachment) => attachment.id === source.id));
   });
   if (stale.length) await scene.deleteEmbeddedDocuments("Token", stale.map((token) => token.id));
 }

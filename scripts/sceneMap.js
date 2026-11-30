@@ -1,13 +1,11 @@
 import { MODULE_ID } from "./settings.js";
 import { getMediaType } from "./fileIndex.js";
 import { getSceneBackground } from "./sceneBackground.js";
-import { withSceneTransition } from "./sceneTransitions.js";
-import { normalizeSceneMaps, removeSceneMapNode, toggleSceneMapLink } from "./sceneMapData.js";
-import { applySceneMapState, captureSceneMapState, restoreSceneMapView } from "./sceneMapState.js";
+import { getAssignedSceneMap, getSceneMapImagePath, normalizeSceneMaps, removeSceneMapNode, toggleSceneMapLink, writeSceneMaps } from "./sceneMapData.js";
+import { captureSceneMapState } from "./sceneMapState.js";
+import { travelSceneMap } from "./sceneMapTravel.js";
 import {
-  cleanSceneMapToken,
   getSceneMapTokenSource,
-  loadSceneMapTokens,
   markSceneMapTokens,
   makeSceneMapAttachment
 } from "./sceneMapTokens.js";
@@ -23,7 +21,7 @@ function action(method) {
     event.preventDefault();
     event.stopPropagation();
     try {
-      await this[method](target);
+      await this[method](target, event);
     } catch (error) {
       console.error(`${MODULE_ID} | Scene Map action failed: ${method}`, error);
       ui.notifications.error("Could not update Scene Map. See the console for details.");
@@ -47,6 +45,8 @@ export async function openSceneMap({ gallery, paths = [], mapId } = {}) {
   if (sceneMapApp.minimized) await sceneMapApp.maximize();
   sceneMapApp.bringToFront();
   if (paths.length) await sceneMapApp.chooseDestination(paths);
+  // Fit after restoring the window and adding any requested places.
+  sceneMapApp._fitMap();
   return sceneMapApp;
 }
 
@@ -63,6 +63,9 @@ export class SceneMapApp extends HandlebarsApplicationMixin(ApplicationV2) {
       "delete-map": action("_deleteMap"),
       "open-gallery": action("_openGallery"),
       "add-scene": action("_addScene"),
+      "assign-map": action("_assignMap"),
+      "edit-route": action("_openRouteMenu"),
+      "close-route": action("_closeRouteMenu"),
       "link-mode": action("_toggleLinkMode"),
       "fit-map": action("_fitMap"),
       "zoom-in": action("_zoomIn"),
@@ -82,6 +85,12 @@ export class SceneMapApp extends HandlebarsApplicationMixin(ApplicationV2) {
     map: { template: `modules/${MODULE_ID}/templates/scene-map.hbs` }
   };
 
+  async maximize(options) {
+    const result = await super.maximize(options);
+    this._fitMap();
+    return result;
+  }
+
   constructor({ gallery, ...options } = {}) {
     super(options);
     this.gallery = gallery;
@@ -90,6 +99,7 @@ export class SceneMapApp extends HandlebarsApplicationMixin(ApplicationV2) {
     this._saveQueue = Promise.resolve();
     this._linkMode = false;
     this._linkFrom = "";
+    this._routeMenu = null;
     this._travelPending = false;
     this._tokenNodeId = "";
     const refresh = () => {
@@ -138,11 +148,9 @@ export class SceneMapApp extends HandlebarsApplicationMixin(ApplicationV2) {
       if (!game.user?.isGM) throw new Error("Only Game Masters can edit Scene Maps.");
       // Writes use an independent copy so a failed save cannot mutate the
       // cached read model used for rendering and pointer movement.
-      const maps = normalizeSceneMaps(game.settings.get(MODULE_ID, "sceneMaps"));
-      change(maps);
       this._saving = true;
       try {
-        await game.settings.set(MODULE_ID, "sceneMaps", normalizeSceneMaps(maps));
+        await writeSceneMaps(change);
       } finally {
         this._saving = false;
       }
@@ -166,7 +174,9 @@ export class SceneMapApp extends HandlebarsApplicationMixin(ApplicationV2) {
   }
 
   async _selectMap(id) {
+    this._dismissRouteMenu();
     this.mapId = id;
+    this._views.delete(id);
     this._linkFrom = "";
     this._tokenNodeId = "";
     try {
@@ -308,6 +318,82 @@ export class SceneMapApp extends HandlebarsApplicationMixin(ApplicationV2) {
     if (sceneId) await this._insertScene(sceneId, this._visibleOrigin(), mapId);
   }
 
+  async _assignMap() {
+    const scene = this.gallery?._getSelectedScene();
+    if (!scene) {
+      ui.notifications.warn("Open a Foundry Scene before assigning its Scene Map.");
+      return;
+    }
+    const assignment = scene.getFlag(MODULE_ID, "sceneMap");
+    const maps = this._maps().map((map) => ({ ...map, selected: map.id === (assignment?.mapId || this.mapId) }));
+    const mapId = await this._prompt(`Scene Map for ${scene.name}`, { assignMap: true, maps }, "Save",
+      (_event, button) => button.form.elements.mapId.value);
+    if (mapId === null || mapId === undefined) return;
+    if (!mapId) await scene.unsetFlag(MODULE_ID, "sceneMap");
+    else {
+      await scene.setFlag(MODULE_ID, "sceneMap", { mapId, nodeId: "" });
+      const { node } = getAssignedSceneMap(scene);
+      if (node) await scene.setFlag(MODULE_ID, "sceneMap", { mapId, nodeId: node.id });
+    }
+    ui.notifications.info(mapId ? `Assigned one Scene Map to ${scene.name}.` : `Removed the Scene Map from ${scene.name}.`);
+    await this.render({ force: false });
+  }
+
+  _routeLink(map = this._map(), route = this._routeMenu) {
+    if (!route || map?.id !== route.mapId) return null;
+    return map.links.find((link) => (link.from === route.from && link.to === route.to)
+      || (link.from === route.to && link.to === route.from));
+  }
+
+  async _openRouteMenu(target, event) {
+    if (this._suppressClick || this._travelPending || !game.user?.isGM) return;
+    const route = { mapId: this.mapId, from: target.dataset.from, to: target.dataset.to };
+    if (!this._routeLink(this._map(), route)) return;
+    if (this._routeLink(this._map(), this._routeMenu) === this._routeLink(this._map(), route)) {
+      this._closeRouteMenu();
+      return;
+    }
+    const viewport = this.element.querySelector(".mg-map-viewport").getBoundingClientRect();
+    const rect = target.getBoundingClientRect();
+    const pointer = event?.detail > 0 && Number.isFinite(event.clientX);
+    this._routeMenu = {
+      ...route,
+      x: (pointer ? event.clientX : rect.left + rect.width / 2) - viewport.left + 8,
+      y: (pointer ? event.clientY : rect.top + rect.height / 2) - viewport.top + 8
+    };
+    this._focusRouteMenu = true;
+    await this.render({ force: false });
+  }
+
+  _dismissRouteMenu({ restoreFocus = false } = {}) {
+    const route = this._routeMenu;
+    this._routeMenu = null;
+    this._focusRouteMenu = false;
+    // Keep the rest of the canvas intact so an outside click can start a drag.
+    this.element?.querySelector(".mg-map-route-menu")?.remove();
+    for (const link of this.element?.querySelectorAll(".mg-map-link") ?? []) {
+      link.setAttribute("aria-expanded", "false");
+      if (restoreFocus && route && link.dataset.from === route.from && link.dataset.to === route.to) link.focus();
+    }
+  }
+
+  _closeRouteMenu() {
+    this._dismissRouteMenu({ restoreFocus: true });
+  }
+
+  async _changeRouteVisibility(event) {
+    const route = this._routeMenu;
+    if (!route || !game.user?.isGM) return;
+    const playerVisible = event.target.checked;
+    event.target.disabled = true;
+    this._focusRouteMenu = true;
+    if (await this._editMap(route.mapId, (map) => {
+      const link = this._routeLink(map, route);
+      if (!link) throw new Error("This route was removed. Choose another connection.");
+      link.playerVisible = playerVisible;
+    })) ui.notifications.info(playerVisible ? "Route visible to players." : "Route hidden from players.");
+  }
+
   async _insertScene(sceneId, position, mapId = this._map()?.id) {
     const scene = game.scenes.get(sceneId);
     if (!scene || !mapId) return;
@@ -323,8 +409,7 @@ export class SceneMapApp extends HandlebarsApplicationMixin(ApplicationV2) {
 
   _nodeData(node, map) {
     const scene = node.sceneId ? game.scenes.get(node.sceneId) : null;
-    const path = node.sceneState ? node.sceneState.background.src || ""
-      : node.sceneId ? getSceneBackground(scene)?.path ?? node.path : node.path;
+    const path = getSceneMapImagePath(node, scene, map);
     const metadata = game.settings.get(MODULE_ID, "imageMetadata")?.[path];
     const titles = game.settings.get(MODULE_ID, "imageTitles");
     let fileName = path.split("/").pop() || "Scene";
@@ -351,21 +436,30 @@ export class SceneMapApp extends HandlebarsApplicationMixin(ApplicationV2) {
     const nodes = map?.nodes.map((node) => this._nodeData(node, map)) ?? [];
     const byId = new Map(nodes.map((node) => [node.id, node]));
     const characterNode = byId.get(this._tokenNodeId);
+    const routeLink = this._routeLink(map);
+    if (!routeLink) this._routeMenu = null;
     return {
       ...context, hasMap: !!map, hasNodes: !!nodes.length,
       maps: maps.map((entry) => ({ id: entry.id, name: entry.name, selected: entry.id === this.mapId })),
       mapName: map?.name, nodes, nodeCount: nodes.length, linkCount: map?.links.length ?? 0,
       partyLabel: byId.get(map?.partyNodeId)?.label ?? "Not placed",
       selectedScene: this.gallery?._getSelectedScene()?.name ?? "No selected Scene",
+      assignedMapName: getAssignedSceneMap(this.gallery?._getSelectedScene()).map?.name ?? "None",
       characterNode,
+      routeMenu: routeLink ? {
+        ...this._routeMenu, playerVisible: routeLink.playerVisible,
+        label: `${byId.get(routeLink.from).label} ↔ ${byId.get(routeLink.to).label}`
+      } : null,
       linkMode: this._linkMode,
       instruction: this._linkMode
         ? (this._linkFrom ? "Choose another image to add or remove its link. Escape cancels." : "Click two images to add or remove a connection.")
-        : "Click an image to travel. Drop Actors onto a place to attach characters. Drag titles to arrange; empty space to pan; scroll to zoom.",
+        : "Click an image to travel or a link line for route settings. Drag titles to arrange; empty space to pan; scroll to zoom.",
       links: (map?.links ?? []).map((link) => {
         const from = byId.get(link.from);
         const to = byId.get(link.to);
         return {
+          ...link, label: `${from.label} ↔ ${to.label}`,
+          menuOpen: routeLink === link,
           x1: from.x + NODE_WIDTH / 2, y1: from.y + NODE_HEIGHT / 2,
           x2: to.x + NODE_WIDTH / 2, y2: to.y + NODE_HEIGHT / 2,
           traveled: from.party || to.party
@@ -409,52 +503,13 @@ export class SceneMapApp extends HandlebarsApplicationMixin(ApplicationV2) {
     this._travelPending = true;
     this.element?.classList.add("is-traveling");
     try {
-      let scene;
-      if (node.sceneId) {
-        scene = game.scenes.get(node.sceneId);
-        if (!scene) {
-          ui.notifications.warn("This Foundry Scene no longer exists. Remove it from the map and add another.");
-          return;
-        }
-        if (!await this._captureTokens(scene)) return;
-        const loaded = await withSceneTransition(scene, async () => {
-          if (node.sceneState) {
-            await scene.activate();
-            await scene.view();
-            await applySceneMapState(scene, node.sceneState);
-          }
-          const latestNode = this._maps().find((entry) => entry.id === map.id)?.nodes.find((entry) => entry.id === id);
-          if (!latestNode) return false;
-          await loadSceneMapTokens(scene, map.id, latestNode);
-          if (!node.sceneState) {
-            await scene.activate();
-            await scene.view();
-          }
-          if (node.sceneState) await restoreSceneMapView(scene, node.sceneState);
-          return true;
-        });
-        if (!loaded) return;
-      } else {
-        scene = this.gallery?._getSelectedScene();
-        if (!scene) {
-          ui.notifications.warn("Open a Foundry Scene before displaying a map image.");
-          return;
-        }
-        if (!await this._captureTokens(scene)) return;
-        if (node.sceneState) {
-          await applySceneMapState(scene, node.sceneState);
-          if (node.sceneState.background.src) await this.gallery?._recordRecentlyDisplayed(node.sceneState.background.src);
-        }
-        else if (!await this.gallery?._displayImage(node.path, scene)) return;
-        const latestNode = this._maps().find((entry) => entry.id === map.id)?.nodes.find((entry) => entry.id === id);
-        if (!latestNode) return;
-        await loadSceneMapTokens(scene, map.id, latestNode);
-      }
-      if (node.sceneState && !node.sceneId) await restoreSceneMapView(scene, node.sceneState);
-      const saved = await this._editMap(map.id, (entry) => {
-        if (entry.nodes.some((candidate) => candidate.id === id)) entry.partyNodeId = id;
+      const moved = await travelSceneMap({
+        mapId: map.id, nodeId: id, scene: this.gallery?._getSelectedScene(), gallery: this.gallery
       });
-      if (saved) ui.notifications.info(`Group moved to ${this._nodeData(node, map).label}.`);
+      if (moved) ui.notifications.info(`Group moved to ${this._nodeData(node, map).label}.`);
+    } catch (error) {
+      console.error(`${MODULE_ID} | Could not travel to the Scene Map place`, error);
+      ui.notifications.error(error.message || "Could not travel to this place.");
     } finally {
       this._travelPending = false;
       this.element?.classList.remove("is-traveling");
@@ -503,23 +558,6 @@ export class SceneMapApp extends HandlebarsApplicationMixin(ApplicationV2) {
       target.disabled = false;
       if (this.rendered) await this.render({ force: false });
     }
-  }
-
-  async _captureTokens(scene) {
-    const tokens = Array.from(scene?.tokens ?? []).filter((token) => getSceneMapTokenSource(token));
-    if (!tokens.length) return true;
-    return this._write((maps) => {
-      for (const token of tokens) {
-        const source = getSceneMapTokenSource(token);
-        const node = maps.find((entry) => entry.id === source.mapId)?.nodes.find((entry) => entry.id === source.nodeId);
-        const attachment = node?.tokens.find((entry) => entry.id === source.id);
-        if (attachment) {
-          attachment.tokenData = cleanSceneMapToken(token.toObject());
-          attachment.name = token.name;
-          attachment.img = token.texture?.src ?? attachment.img;
-        }
-      }
-    });
   }
 
   _showCharacters(target) {
@@ -585,12 +623,19 @@ export class SceneMapApp extends HandlebarsApplicationMixin(ApplicationV2) {
       this._selectMap(event.target.value);
     }, { signal });
     const viewport = root.querySelector(".mg-map-viewport");
+    root.querySelector("[data-role='route-visibility']")?.addEventListener("change", (event) => {
+      this._changeRouteVisibility(event);
+    }, { signal });
+    root.ownerDocument.addEventListener("pointerdown", (event) => {
+      if (this._routeMenu && !event.target.closest(".mg-map-route-menu, .mg-map-link")) this._dismissRouteMenu();
+    }, { signal, capture: true });
     viewport.addEventListener("pointerdown", (event) => this._pointerDown(event), { signal });
     viewport.addEventListener("pointermove", (event) => this._pointerMove(event), { signal });
     viewport.addEventListener("pointerup", (event) => this._pointerUp(event), { signal });
     viewport.addEventListener("pointercancel", () => this._cancelDrag(), { signal });
     viewport.addEventListener("lostpointercapture", () => this._cancelDrag(), { signal });
     viewport.addEventListener("wheel", (event) => {
+      if (event.target.closest(".mg-map-route-menu")) return;
       event.preventDefault();
       this._zoom(Math.exp(-event.deltaY * 0.001), event.clientX, event.clientY);
     }, { signal, passive: false });
@@ -601,6 +646,19 @@ export class SceneMapApp extends HandlebarsApplicationMixin(ApplicationV2) {
     }, { signal });
     root.addEventListener("drop", (event) => this._drop(event), { signal });
     root.addEventListener("keydown", (event) => {
+      const link = event.target.closest(".mg-map-link");
+      if (link && ["Enter", " "].includes(event.key)) {
+        event.preventDefault();
+        event.stopPropagation();
+        this._openRouteMenu(link, event);
+        return;
+      }
+      if (event.key === "Escape" && this._routeMenu) {
+        event.preventDefault();
+        event.stopPropagation();
+        this._closeRouteMenu();
+        return;
+      }
       if (event.key !== "Escape" || !this._linkMode) return;
       event.preventDefault();
       event.stopPropagation();
@@ -610,6 +668,13 @@ export class SceneMapApp extends HandlebarsApplicationMixin(ApplicationV2) {
     }, { signal });
     if (firstView) this._fitMap();
     else this._applyView();
+    const menu = root.querySelector(".mg-map-route-menu");
+    if (menu) {
+      menu.style.left = `${Math.max(8, Math.min(this._routeMenu.x, viewport.clientWidth - menu.offsetWidth - 8))}px`;
+      menu.style.top = `${Math.max(8, Math.min(this._routeMenu.y, viewport.clientHeight - menu.offsetHeight - 8))}px`;
+      if (this._focusRouteMenu) menu.querySelector("input")?.focus();
+    }
+    this._focusRouteMenu = false;
   }
 
   _point(clientX, clientY) {
@@ -639,7 +704,7 @@ export class SceneMapApp extends HandlebarsApplicationMixin(ApplicationV2) {
     const y = clientY ?? rect.top + rect.height / 2;
     const point = this._point(x, y);
     const view = this._view();
-    view.scale = Math.min(2, Math.max(0.05, view.scale * factor));
+    view.scale = Math.min(2, Math.max(Math.min(0.05, view.scale), view.scale * factor));
     view.x = x - rect.left - point.x * view.scale;
     view.y = y - rect.top - point.y * view.scale;
     this._applyView();
@@ -660,8 +725,9 @@ export class SceneMapApp extends HandlebarsApplicationMixin(ApplicationV2) {
       const minY = Math.min(...map.nodes.map((node) => node.y));
       const width = Math.max(...map.nodes.map((node) => node.x)) + NODE_WIDTH - minX;
       const height = Math.max(...map.nodes.map((node) => node.y)) + NODE_HEIGHT - minY;
-      view.scale = Math.min(1.2, Math.max(0.05,
-        Math.min((viewport.clientWidth - 80) / width, (viewport.clientHeight - 80) / height)));
+      view.scale = Math.min(1.2,
+        Math.max(1, viewport.clientWidth - 80) / width,
+        Math.max(1, viewport.clientHeight - 80) / height);
       view.x = (viewport.clientWidth - width * view.scale) / 2 - minX * view.scale;
       view.y = (viewport.clientHeight - height * view.scale) / 2 - minY * view.scale;
     }
@@ -671,14 +737,14 @@ export class SceneMapApp extends HandlebarsApplicationMixin(ApplicationV2) {
   _pointerDown(event) {
     if (this._drag || ![0, 1].includes(event.button)) return;
     const handle = event.target.closest("[data-role='node-handle']");
-    if (!handle && event.target.closest(".mg-map-node, button, input, select, .mg-map-empty")) return;
+    if (!handle && event.target.closest(".mg-map-node, .mg-map-link, .mg-map-route-menu, button, input, select, .mg-map-empty")) return;
     const map = this._map();
     if (!map) return;
     event.preventDefault();
     event.stopPropagation();
     const id = handle?.closest(".mg-map-node")?.dataset.nodeId;
     const node = map.nodes.find((entry) => entry.id === id);
-    const lines = this.element.querySelectorAll(".mg-map-links line");
+    const links = this.element.querySelectorAll(".mg-map-link");
     this._drag = {
       id, mapId: this.mapId, pointerId: event.pointerId,
       startX: event.clientX, startY: event.clientY,
@@ -686,10 +752,10 @@ export class SceneMapApp extends HandlebarsApplicationMixin(ApplicationV2) {
       moved: false,
       card: handle?.closest(".mg-map-node"),
       lines: map.links.flatMap((link, index) => {
-        if (!lines[index]) return [];
+        if (!links[index]) return [];
         return [["1", link.from], ["2", link.to]]
           .filter(([, nodeId]) => nodeId === id)
-          .map(([suffix]) => ({ element: lines[index], suffix }));
+          .flatMap(([suffix]) => Array.from(links[index].querySelectorAll("line"), (element) => ({ element, suffix })));
       })
     };
     event.currentTarget.setPointerCapture(event.pointerId);
@@ -797,6 +863,7 @@ export class SceneMapApp extends HandlebarsApplicationMixin(ApplicationV2) {
     clearTimeout(this._clickTimer);
     clearTimeout(this._refreshTimer);
     this._drag = null;
+    this._routeMenu = null;
     this._views.clear();
     this._mapsCache = null;
     this._mapsSource = null;

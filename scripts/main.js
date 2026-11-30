@@ -4,6 +4,10 @@ import { MediaGalleryApp } from "./app.js";
 import { registerBackgroundTransitionHooks } from "./backgroundTransitions.js";
 import { activateSceneWithTransition, registerSceneTransitionHooks } from "./sceneTransitions.js";
 import { renderSceneMapToolbar } from "./sceneMapToolbar.js";
+import { registerSceneNavigationHooks } from "./sceneNavigation.js";
+import { registerSceneBackdropHooks } from "./sceneBackdrop.js";
+import { registerSceneViewHooks } from "./sceneView.js";
+import { registerSceneMapPreloadHooks } from "./sceneMapPreload.js";
 
 const HUB_METADATA_FLAG = "mk-module-hub";
 
@@ -78,6 +82,7 @@ Hooks.once("init", () => {
   if (module) module.api = API;
 
   registerSettings();
+  registerSceneViewHooks();
   registerHbsHelpers();
   Hooks.on("getSceneControlButtons", addSceneControlButton);
 });
@@ -85,6 +90,9 @@ Hooks.once("init", () => {
 Hooks.once("ready", async () => {
   registerBackgroundTransitionHooks();
   registerSceneTransitionHooks();
+  registerSceneNavigationHooks();
+  registerSceneBackdropHooks();
+  registerSceneMapPreloadHooks();
   await migrateLegacySettings();
   try {
     await renderSceneMapToolbar();

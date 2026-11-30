@@ -43,7 +43,7 @@ export function getSceneBackground(scene) {
     : null;
 }
 
-async function performSetSceneBackground(scene, path) {
+async function performSetSceneBackground(scene, path, options) {
   if (!scene) {
     ui.notifications.warn("Open a scene before setting its background.");
     return false;
@@ -69,7 +69,8 @@ async function performSetSceneBackground(scene, path) {
   try {
     const result = await updateBackgroundDocumentWithTransition(
       backgroundDocument,
-      { "background.src": backgroundPath }
+      { "background.src": backgroundPath },
+      options
     );
     return result !== null;
   } catch (error) {
@@ -79,8 +80,8 @@ async function performSetSceneBackground(scene, path) {
   }
 }
 
-export function setSceneBackground(scene, path) {
-  return performSetSceneBackground(scene, path);
+export function setSceneBackground(scene, path, options = {}) {
+  return performSetSceneBackground(scene, path, options);
 }
 
 async function performRemoveSceneBackground(scene) {
