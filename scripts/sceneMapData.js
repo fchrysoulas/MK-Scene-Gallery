@@ -1,4 +1,49 @@
 import { normalizeSceneMapState } from "./sceneMapState.js";
+import { MODULE_ID } from "./settings.js";
+import { getSceneBackground } from "./sceneBackground.js";
+import { normalizeSceneMapDirection } from "./sceneMapGeometry.js";
+
+let saveQueue = Promise.resolve();
+
+// All map writers share one queue, including travel initiated by the GM.
+export function writeSceneMaps(change) {
+  const operation = saveQueue.then(async () => {
+    if (!game.user?.isGM) throw new Error("Only Game Masters can edit Scene Maps.");
+    const maps = normalizeSceneMaps(game.settings.get(MODULE_ID, "sceneMaps"));
+    await change(maps);
+    await game.settings.set(MODULE_ID, "sceneMaps", normalizeSceneMaps(maps));
+  });
+  saveQueue = operation.catch(() => {});
+  return operation;
+}
+
+export function getAssignedSceneMap(scene) {
+  const assignment = scene?.getFlag(MODULE_ID, "sceneMap");
+  const map = normalizeSceneMaps(game.settings.get(MODULE_ID, "sceneMaps"))
+    .find((entry) => entry.id === assignment?.mapId);
+  if (!map) return { map: null, node: null };
+  const path = getSceneBackground(scene)?.path ?? "";
+  const matches = (node) => node.sceneId ? node.sceneId === scene.id
+    : !!path && (node.sceneState?.background.src ?? node.path) === path;
+  // Explicit identity distinguishes places which happen to use the same image.
+  const node = map.nodes.find((entry) => entry.id === assignment.nodeId && matches(entry))
+    ?? map.nodes.find((entry) => entry.id === map.partyNodeId && matches(entry))
+    ?? map.nodes.find(matches) ?? null;
+  return { map, node };
+}
+
+export function getSceneMapDirection(from, to) {
+  return normalizeSceneMapDirection({ x: to.x - from.x, y: to.y - from.y });
+}
+
+export function getSceneMapNodeLabel(node) {
+  const path = node.sceneState?.background.src || node.path;
+  const metadata = game.settings.get(MODULE_ID, "imageMetadata")?.[path];
+  const title = game.settings.get(MODULE_ID, "imageTitles")?.[path];
+  let name = path.split("/").pop() || "Scene";
+  try { name = decodeURIComponent(name); } catch { /* Keep the original file name. */ }
+  return game.scenes.get(node.sceneId)?.name || metadata?.title || title || name;
+}
 
 // Scene Maps store Foundry data paths and Scene IDs, never operating-system paths.
 const coordinate = (value) => {
@@ -46,7 +91,7 @@ export function normalizeSceneMaps(value) {
       const key = JSON.stringify([link.from, link.to].sort());
       if (pairs.has(key)) return [];
       pairs.add(key);
-      return [{ from: link.from, to: link.to }];
+      return [{ from: link.from, to: link.to, playerVisible: link.playerVisible === true }];
     });
     return [{
       id: map.id, name, nodes, links,
@@ -61,7 +106,7 @@ export function toggleSceneMapLink(map, from, to) {
   const index = map.links.findIndex((link) =>
     (link.from === from && link.to === to) || (link.from === to && link.to === from));
   if (index >= 0) map.links.splice(index, 1);
-  else map.links.push({ from, to });
+  else map.links.push({ from, to, playerVisible: false });
 }
 
 export function removeSceneMapNode(map, id) {

@@ -42,6 +42,15 @@ export function registerSettings() {
     default: ""
   });
 
+  game.settings.register(MODULE_ID, "constrainSceneView", {
+    name: "Keep view within Scene",
+    hint: "Prevent GMs and players from panning or zooming out beyond Scene bounds, including padding. Override this default in each Scene's configuration.",
+    scope: "world",
+    config: true,
+    type: Boolean,
+    default: true
+  });
+
   game.settings.register(MODULE_ID, "sceneMapToolbarPosition", {
     name: "Scene Map toolbar position",
     scope: "client",
@@ -175,7 +184,7 @@ export function registerSettings() {
 
   game.settings.register(MODULE_ID, "tokenLayerTransitionMs", {
     name: "Scene transition duration",
-    hint: "Transition duration in milliseconds on this client. Set to 0 to disable effects locally.",
+    hint: "Transition duration in milliseconds. GM-started transitions share the GM's timing with players. Set to 0 to disable effects on this client.",
     scope: "client",
     config: true,
     type: Number,
@@ -185,6 +194,16 @@ export function registerSettings() {
       max: 3000,
       step: 100
     }
+  });
+
+  // Preserve the saved option when replacing the black fade with a blurred backdrop.
+  game.settings.register(MODULE_ID, "fadeToBlackBeforeTransition", {
+    name: "Fade to blurred background before Scene transitions",
+    hint: "For route travel, fade out only the decorative blur while keeping the current image visible, move both images against black, then fade in the destination's blur. Other transitions fade the current view into its blurred background before revealing the destination. Uses the client's transition duration, split between phases.",
+    scope: "world",
+    config: true,
+    type: Boolean,
+    default: false
   });
 
   game.settings.register(MODULE_ID, "gridSizeMax", {

@@ -70,14 +70,35 @@ Choose an effect from the wand dropdown in the gallery toolbar or from **Module
 Settings > MK-Scene-Gallery > Scene transition effect**. Effects include Fade,
 directional wipes, split, alternating bars, clock, radial, diamond, wave, melt,
 pixelate, zoom, and spiral. **None** disables transitions for the world. The
-**Scene transition duration** setting applies to each client; set it to zero to
-disable effects on that client. Existing fade-duration preferences are retained.
+**Scene transition duration** setting controls transitions started on this
+client. GM-started transitions share the GM's duration with players; zero still
+disables effects locally. Existing fade-duration preferences are retained.
+
+Enable **Fade to blurred background before Scene transitions** in the module
+settings to fade the current view into a blurred copy of its background with
+darkened edges before changing Scenes or background images. The destination
+then appears using the chosen effect or the connected route's slide direction.
+This option is off by default and retains the previous fade-to-black setting's
+saved choice. During route travel, this option fades out only the decorative
+blur, keeping the current image visible until movement begins. Both images
+move against black, then the destination's blur fades in after movement ends.
+The initiating GM's duration is split between these phases. Other transitions keep
+their blurred backdrop visible while the destination loads.
 
 The selected effect applies to native background changes, including gallery
 Display and Scene Map image places. Traveling to a linked Foundry Scene through
 a Scene Map holds a snapshot of the old Scene while the next one loads, then
-reveals it using the same effect. Players follow the activated Scene and use
-their own transition duration. Other GMs keep their own viewed Scene.
+reveals it using the same effect. Players follow the activated Scene using
+the GM's transition duration. Other GMs keep their own viewed Scene.
+
+Players keep the outgoing view or blurred backdrop until their own canvas and
+native Scene transition finish loading. For image changes within one Scene,
+the destination's document, rendered image, and canvas dimensions must match
+before movement starts. Fades and route slides use the browser
+compositor; filtered effects prepare their textures before the animation starts.
+A loading stall does not use up the movement animation, and hidden tabs release
+transition overlays. A player whose image loads later keeps the current image
+until ready, then follows the same animation sequence and duration as the GM.
 
 Macros can activate a Scene with the same transition:
 
@@ -131,6 +152,8 @@ Open **Scene Maps** in the gallery toolbar and click **New map**. Name maps for
 different adventures, chapters, dungeons, or regions, then switch between them
 with the map dropdown. Rename, duplicate, and delete maps beside the dropdown.
 Layouts, links, and group locations are saved with the world and shared by GMs.
+Opening or switching Scene Maps automatically fits every place in the canvas,
+including when reopening a minimized window.
 
 Use a gallery image's **Add to Scene Map** button, or select several images and
 use **Add to Scene Map** in the selection bar. With multiple maps, choose the
@@ -147,6 +170,57 @@ Click an image or its **Group here** button to apply its background and saved
 Scene preset to the **selected/viewed Scene**, and move this map's group marker
 after success. The marker records one group location per map; links show
 possible routes and do not restrict travel.
+
+Use **Assign to Scene** to choose the single Scene Map assigned to the
+selected/viewed Foundry Scene, or choose **None** to remove its assignment.
+Display a place from the assigned map to identify the Scene's current location.
+On the active Scene, connected places appear as arrow-only markers along the
+image edges. Hover over an arrow to see its destination's name. Markers stay
+within reach while panning or zooming. Only the GM can click an arrow to move
+the group. Players see passive arrows for visible routes. The GM sees all
+routes; dashed markers are hidden from players.
+
+Click a **link line** to open its route dropdown and check **Visible to players**
+to let players see it. Visible links are solid; hidden links are dashed.
+New links start hidden until enabled in their dropdown. A visible
+connection works in both directions, and the GM clicking its marker moves the
+whole group. Routes are checked again before travel, so old markers cannot
+trigger an invalid move. Each destination Foundry
+Scene keeps one map assignment; an unassigned destination inherits the map when
+reached through an edge marker.
+
+After arriving, every GM and player client preloads directly connected
+destinations in the background, including hidden routes the GM may use. Linked
+Foundry Scenes use native Scene preloading; image places and saved character
+images are also warmed. Loading starts after the current transition finishes,
+uses a bounded queue, and reuses recent requests without activating a Scene.
+
+Connected travel slides the outgoing Scene in the opposite direction as the
+destination fades in while sliding into its place. Markers follow the actual angle between
+places, including diagonal and shallow angles. Their arrows rotate to match,
+and travel preserves that same angle on any screen shape. Move places on the
+map to change their route directions. Separate overlapping places to give their
+route a direction. The GM can also trigger
+this movement by clicking connected places in the map window. The transition
+uses the initiating GM's duration and respects each client's reduced-motion
+preference and local opt-out.
+Each Scene has a persistent, enlarged blur of its current background image,
+fading to black at the viewport edges. It sits below native Scene images,
+tokens, lighting, and fog, and updates when changing Scenes, Levels, or images.
+During travel, only the decorative blur is removed. The current image stays
+visible while the destination loads, and both images slide against black.
+Once both have stopped moving, the destination's blurred gradient fades in.
+The destination still fades in as it arrives; native images, tokens,
+lighting, and player fog keep their normal appearance.
+
+**Keep view within Scene** is enabled in the module settings by default. It
+limits panning and zooming out so the viewport stays inside the Scene's full
+bounds, including padding, for both GMs and players. Zooming in and panning
+within those bounds remain available. In a Scene's configuration, open
+**Basics → MK-Scene-Gallery — Scene view** to use the module default or turn the
+limits on or off for that Scene. Limits also apply when loading a saved view,
+traveling between Scenes, or resizing the browser. A screen with a different
+aspect ratio may show only part of the padded Scene at the minimum zoom.
 
 Use **Add Scene** or drag a Scene from Foundry's sidebar to link an existing
 world Scene. Clicking that node or its **Group here** button activates its Scene

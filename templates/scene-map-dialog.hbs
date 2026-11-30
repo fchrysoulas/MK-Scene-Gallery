@@ -5,6 +5,16 @@
   </div>
   <p class="hint">Each map saves its own images, connections, layout, and group location with this world.</p>
 {{/if}}
+{{#if assignMap}}
+  <div class="form-group">
+    <label for="mg-assigned-map">Assigned Scene Map</label>
+    <div class="form-fields"><select id="mg-assigned-map" name="mapId">
+      <option value="">None</option>
+      {{#each maps}}<option value="{{id}}" {{#if selected}}selected{{/if}}>{{name}}</option>{{/each}}
+    </select></div>
+  </div>
+  <p class="hint">Each Foundry Scene has one assigned Scene Map. Display a place from that map to show its connected routes on the active Scene.</p>
+{{/if}}
 {{#if chooseMap}}
   <p>Add {{count}} selected media item(s) to:</p>
   <div class="form-group">

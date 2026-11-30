@@ -1,11 +1,26 @@
 /* MK Scene Gallery — dark glass ApplicationV2 skin */
-.mg-scene-transition {
+.mg-scene-transition,
+.mg-scene-transition-backdrop {
   position: fixed;
   inset: 0;
   width: 100%;
   height: 100%;
   pointer-events: none;
   z-index: 99;
+}
+
+.mg-scene-transition-backdrop {
+  z-index: 98;
+}
+
+.mg-scene-slide { overflow: hidden; }
+.mg-scene-slide.is-route { background: #000; }
+.mg-scene-transition-layer {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  will-change: transform, opacity;
 }
 
 .mg-toolbar-transition {
@@ -2878,6 +2893,45 @@
   }
 }
 
+/* Connected routes follow the Scene image and remain clickable when zoomed in. */
+#mk-scene-gallery-navigation {
+  position: fixed;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  box-shadow: none;
+  pointer-events: none;
+  z-index: 60 !important;
+}
+
+#mk-scene-gallery-navigation .mg-scene-route {
+  position: fixed;
+  transform: translate(-50%, -50%);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 44px;
+  height: 44px;
+  padding: 0;
+  border: 1px solid #bda16c;
+  border-radius: 50%;
+  background: rgba(15, 20, 29, 0.94);
+  box-shadow: 0 3px 12px #0009;
+  color: #fff3d6;
+  pointer-events: auto;
+  cursor: pointer;
+}
+
+#mk-scene-gallery-navigation .mg-scene-route.is-passive { cursor: default; }
+#mk-scene-gallery-navigation .mg-route-arrow { transform: rotate(var(--mg-route-angle, 0deg)); }
+#mk-scene-gallery-navigation .mg-scene-route.is-gm-only { border-style: dashed; opacity: 0.75; }
+#mk-scene-gallery-navigation .mg-scene-route:focus-visible { outline: 3px solid #fff3d6; outline-offset: 3px; }
+#mk-scene-gallery-navigation .mg-scene-route:disabled { cursor: wait; opacity: 0.5; }
+
 /* Persistent Scene Map toolbar, above ordinary Foundry application windows. */
 #mk-scene-gallery-toolbar {
   position: fixed;
@@ -3034,7 +3088,7 @@
 .mg-map-wrap button:disabled { opacity: 0.4; cursor: default; }
 .mg-map-wrap button:focus-visible, .mg-map-picker select:focus-visible { outline: 2px solid var(--mg-accent); outline-offset: 2px; }
 .mg-map-wrap button.mg-map-danger:hover { color: var(--mg-danger); }
-.mg-map-tools { gap: 6px; padding-block: 8px; }
+.mg-map-tools { flex-wrap: wrap; gap: 6px; padding-block: 8px; }
 .mg-map-instruction { flex: 1; min-width: 0; margin: 0 6px; color: var(--mg-muted); font-size: 11px; }
 .mg-map-tools output { min-width: 40px; text-align: center; color: var(--mg-muted); }
 
@@ -3073,8 +3127,38 @@
 .mg-map-viewport.is-dragging, .mg-map-viewport.is-dragging * { cursor: grabbing; }
 .mg-map-world { position: absolute; inset: 0; transform-origin: 0 0; pointer-events: none; }
 .mg-map-world > svg.mg-map-links { position: absolute; left: 0; top: 0; overflow: visible; pointer-events: none; }
-.mg-map-links line { stroke: #68758d; stroke-width: 3px; stroke-linecap: round; }
-.mg-map-links line.is-traveled { stroke: var(--mg-accent); }
+.mg-map-link { cursor: pointer; outline: none; }
+.mg-map-link line { vector-effect: non-scaling-stroke; stroke-linecap: round; }
+.mg-map-link-hit { stroke: transparent; stroke-width: 18px; pointer-events: stroke; }
+.mg-map-link-stroke { stroke: #8794ac; stroke-width: 3px; stroke-dasharray: 8 6; pointer-events: none; }
+.mg-map-link.is-player-visible .mg-map-link-stroke { stroke-dasharray: none; }
+.mg-map-link.is-traveled .mg-map-link-stroke { stroke: var(--mg-accent); }
+.mg-map-link:hover .mg-map-link-stroke,
+.mg-map-link:focus .mg-map-link-stroke,
+.mg-map-link[aria-expanded="true"] .mg-map-link-stroke { stroke: var(--mg-accent-bright); stroke-width: 5px; }
+
+.mg-map-route-menu {
+  position: absolute;
+  z-index: 20;
+  width: 290px;
+  max-width: calc(100% - 16px);
+  max-height: calc(100% - 16px);
+  box-sizing: border-box;
+  overflow-y: auto;
+  padding: 12px;
+  border: 1px solid var(--mg-border-strong);
+  border-radius: 9px;
+  background: var(--mg-bg);
+  color: var(--mg-text);
+  box-shadow: 0 8px 24px #0009;
+  cursor: default;
+  pointer-events: auto;
+}
+.mg-map-route-menu header { display: flex; align-items: center; gap: 8px; margin-bottom: 12px; }
+.mg-map-route-menu header strong { flex: 1; min-width: 0; overflow-wrap: anywhere; font-size: 13px; }
+.mg-map-route-menu p { margin: 10px 0 0; color: var(--mg-muted); font-size: 11px; line-height: 1.5; }
+.mg-map-route-visibility { display: flex; align-items: center; gap: 8px; cursor: pointer; font-size: 13px; }
+.mg-map-route-visibility input { flex: 0 0 auto; margin: 0; }
 
 .mg-map-node {
   position: absolute;

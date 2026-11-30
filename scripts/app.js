@@ -1832,11 +1832,11 @@ export class MediaGalleryApp extends GalleryVirtualizationMixin(GalleryFoldersMi
     }
   }
 
-  async _displayImage(path, scene = this._getSelectedScene()) {
-    return !!(await queueSceneImageSelection(scene, () => this._performDisplayImage(path, scene)));
+  async _displayImage(path, scene = this._getSelectedScene(), options = {}) {
+    return !!(await queueSceneImageSelection(scene, () => this._performDisplayImage(path, scene, options)));
   }
 
-  async _performDisplayImage(path, scene) {
+  async _performDisplayImage(path, scene, options = {}) {
     if (!path) {
       ui.notifications.warn("No image path found.");
       return false;
@@ -1874,7 +1874,7 @@ export class MediaGalleryApp extends GalleryVirtualizationMixin(GalleryFoldersMi
       }
     }
 
-    const displayed = await setSceneBackground(scene, path);
+    const displayed = await setSceneBackground(scene, path, options);
     if (!displayed) return false;
 
     await this._recordRecentlyDisplayed(path);

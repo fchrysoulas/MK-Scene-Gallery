@@ -30,7 +30,7 @@ export function captureSceneMapState(scene) {
   });
 }
 
-export async function applySceneMapState(scene, value) {
+export async function applySceneMapState(scene, value, { updateOptions = {} } = {}) {
   const state = normalizeSceneMapState(value);
   if (!state) throw new Error("This place has no saved Scene state.");
   const document = getSceneBackgroundDocument(scene);
@@ -45,7 +45,7 @@ export async function applySceneMapState(scene, value) {
   });
   const update = Object.fromEntries(Object.entries(state.background).map(([key, entry]) => [`background.${key}`, entry]));
   if (Object.keys(update).length) {
-    await updateBackgroundDocumentWithTransition(document, update, { autoReposition: false });
+    await updateBackgroundDocumentWithTransition(document, update, { autoReposition: false, ...updateOptions });
   }
 }
 

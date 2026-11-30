@@ -10,11 +10,14 @@ export function waitForTransitionResource(promise, timeout = 15000) {
   });
 }
 
-export function animateProgress(duration, update, isActive = () => true) {
+export function animateProgress(duration, update, isActive = () => true, { maxFrameStep = Infinity } = {}) {
   return new Promise((resolve, reject) => {
     let frame;
     let timer;
     let settled = false;
+    let previousFrame;
+    let elapsed = 0;
+    const paced = Number.isFinite(maxFrameStep) && maxFrameStep > 0;
     const finish = (completed, error) => {
       if (settled) return;
       settled = true;
@@ -28,7 +31,11 @@ export function animateProgress(duration, update, isActive = () => true) {
       if (settled) return;
       try {
         if (!isActive()) { finish(false); return; }
-        const progress = complete || duration <= 0 ? 1 : Math.min(1, Math.max(0, (timestamp - start) / duration));
+        if (paced) {
+          if (previousFrame !== undefined) elapsed += Math.min(maxFrameStep, Math.max(0, timestamp - previousFrame));
+          previousFrame = timestamp;
+        } else elapsed = timestamp - start;
+        const progress = complete || duration <= 0 ? 1 : Math.min(1, Math.max(0, elapsed / duration));
         update(progress);
         if (progress >= 1) finish(true);
         else frame = requestAnimationFrame(step);
@@ -36,7 +43,10 @@ export function animateProgress(duration, update, isActive = () => true) {
         finish(false, error);
       }
     };
-    timer = setTimeout(() => step(performance.now(), true), Math.max(0, duration) + 100);
+    // Loading stalls must not use up a paced animation, while hidden/stalled
+    // tabs still get a bounded cleanup deadline.
+    const timeout = paced ? Math.max(5000, duration * 4 + 100) : Math.max(0, duration) + 100;
+    timer = setTimeout(() => step(performance.now(), true), timeout);
     frame = requestAnimationFrame(step);
   });
 }

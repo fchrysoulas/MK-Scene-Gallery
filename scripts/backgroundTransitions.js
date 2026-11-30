@@ -23,12 +23,23 @@ export function getBackgroundTransitionEffect() {
   return normalizeTransitionEffect(game.settings.get(MODULE_ID, "backgroundTransitionEffect"));
 }
 
+export function getFadeToBlackBeforeTransition() {
+  return game.settings.get(MODULE_ID, "fadeToBlackBeforeTransition") === true;
+}
+
 export function getBackgroundTransitionDuration() {
   // Keep using the original storage key so existing client preferences survive
   // the move from the custom renderer to native Scene backgrounds.
   const configured = Number(game.settings.get(MODULE_ID, "tokenLayerTransitionMs"));
   if (!Number.isFinite(configured)) return DEFAULT_BACKGROUND_TRANSITION_MS;
   return Math.min(3000, Math.max(0, Math.round(configured)));
+}
+
+export function resolveTransitionDuration(duration) {
+  const localDuration = getBackgroundTransitionDuration();
+  // A client can still opt out, but enabled clients follow the initiating GM.
+  return localDuration > 0 && Number.isFinite(duration) && duration > 0
+    ? Math.min(3000, Math.max(1, Math.round(duration))) : localDuration;
 }
 
 function getOwningScene(document) {
@@ -423,16 +434,28 @@ export function updateBackgroundDocumentWithTransition(document, changes, option
     const duration = getBackgroundTransitionDuration();
     const effect = getBackgroundTransitionEffect();
     const transitionId = createTransitionId();
+    const fadeToBlack = getFadeToBlackBeforeTransition() && game.user?.isGM;
     const moduleOptions = {
       ...(options[MODULE_ID] ?? {}),
       skipBackgroundTransition: true,
-      backgroundTransitionId: transitionId
+      ...(!fadeToBlack ? { backgroundTransitionId: transitionId } : {})
     };
     const updateOptions = {
       ...options,
       autoReposition: false,
       [MODULE_ID]: moduleOptions
     };
+
+    if (fadeToBlack) {
+      // Fade the whole visible view into the blurred backdrop, including tokens and padding.
+      // The bypass option keeps this document update inside one transition.
+      const { withSceneTransition } = await import("./sceneTransitions.js");
+      const scene = getOwningScene(document);
+      return withSceneTransition(scene, () => document.update(changes, updateOptions), {
+        sourceSceneId: scene.id, path, allowSameScene: true, fadeToBlack: true,
+        levelId: document.documentName === "Level" ? document.id : null
+      });
+    }
 
     emitTransitionStart(document, path, transitionId, duration, effect);
     try {
@@ -516,7 +539,7 @@ async function startRemoteTransition(message) {
   const localDuration = getBackgroundTransitionDuration();
   if (!document || localDuration <= 0 || !getActivePrimaryGroup(document)) return;
 
-  const duration = localDuration;
+  const duration = resolveTransitionDuration(message.duration);
   const effect = normalizeTransitionEffect(message.effect);
   const path = String(message.path || "").trim() || null;
   const overlay = await prepareBackgroundTransition(document, path, duration, effect);
