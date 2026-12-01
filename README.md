@@ -161,15 +161,24 @@ destination in the dialog. You can also drag gallery images onto the map; adding
 them keeps their files and virtual-folder assignments in place. Images can
 appear in more than one map and remain usable after changing gallery folders.
 
+Click the pencil beside a place name to edit its name and image caption for that
+map. Clear either field to use the original text again.
+
+To change a place's artwork, click the **Change image from gallery** icon beside
+its name, select a thumbnail, and click **Use selected image**. You can also
+drop a single gallery image directly onto the place. The map shows the new
+artwork immediately, and the group sees it on its next visit. The place keeps
+its routes, route visibility, position, characters, and custom text.
+
 Drag node titles to arrange them. Click **Link images**, then click two images
 to connect them; repeat the same pair to remove a connection. Click **Done
 linking** or press Escape to return to traveling. Drag empty canvas space to pan,
 scroll to zoom, and use **Fit** to see the layout.
 
-Click an image or its **Group here** button to apply its background and saved
-Scene preset to the **selected/viewed Scene**, and move this map's group marker
-after success. The marker records one group location per map; links show
-possible routes and do not restrict travel.
+Click a place image to apply its background and saved Scene preset to the
+**selected/viewed Scene**. After travel succeeds, the **Group here** indicator
+appears above the destination. Links show possible routes, and you can travel
+directly to any place on the map.
 
 Use **Assign to Scene** to choose the single Scene Map assigned to the
 selected/viewed Foundry Scene, or choose **None** to remove its assignment.
@@ -223,7 +232,7 @@ traveling between Scenes, or resizing the browser. A screen with a different
 aspect ratio may show only part of the padded Scene at the minimum zoom.
 
 Use **Add Scene** or drag a Scene from Foundry's sidebar to link an existing
-world Scene. Clicking that node or its **Group here** button activates its Scene
+world Scene. Clicking its image activates its Scene
 for the players and opens it for the GM. The remove button only removes a node
 and its connections from the map. Deleting a map keeps all media files and
 Foundry Scenes.
@@ -243,7 +252,7 @@ Each place keeps its own snapshot, even when places use the same image. Loading
 the place restores it. Saved canvas tokens become part of that place and swap
 out when another place is loaded on the same Scene.
 
-Loading a place through its image or **Group here** places its attached tokens.
+Loading a place also loads its attached tokens.
 New Actors appear near the Scene center; attached canvas tokens keep their saved
 positions. Revisiting does not duplicate tokens already present. When another
 place uses the same Foundry Scene, Scene Map tokens are swapped and their latest

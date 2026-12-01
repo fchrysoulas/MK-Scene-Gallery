@@ -71,7 +71,8 @@ export class SceneMapApp extends HandlebarsApplicationMixin(ApplicationV2) {
       "zoom-in": action("_zoomIn"),
       "zoom-out": action("_zoomOut"),
       "visit-node": action("_visitNode"),
-      "group-here": action("_groupHere"),
+      "change-place-image": action("_choosePlaceImage"),
+      "edit-place-text": action("_editPlaceText"),
       "save-node-scene": action("_saveNodeScene"),
       "node-characters": action("_showCharacters"),
       "close-characters": action("_hideCharacters"),
@@ -280,7 +281,7 @@ export class SceneMapApp extends HandlebarsApplicationMixin(ApplicationV2) {
     const saved = await this._editMap(map.id, (entry) => {
       const origin = position ?? this._visibleOrigin();
       for (const path of unique) {
-        if (entry.nodes.some((node) => !node.sceneId && node.path === path)) continue;
+        if (entry.nodes.some((node) => !node.sceneId && getSceneMapImagePath(node) === path)) continue;
         let index = added++;
         if (!position) {
           while (entry.nodes.some((node) =>
@@ -301,7 +302,7 @@ export class SceneMapApp extends HandlebarsApplicationMixin(ApplicationV2) {
 
   async _openGallery() {
     game.modules.get(MODULE_ID)?.api?.open();
-    ui.notifications.info("Use Add to Scene Map on gallery images, or drag them onto the map.");
+    ui.notifications.info("Drop a gallery image on a place to replace its artwork, or on empty map space to add a place.");
   }
 
   async _addScene() {
@@ -331,9 +332,11 @@ export class SceneMapApp extends HandlebarsApplicationMixin(ApplicationV2) {
     if (mapId === null || mapId === undefined) return;
     if (!mapId) await scene.unsetFlag(MODULE_ID, "sceneMap");
     else {
-      await scene.setFlag(MODULE_ID, "sceneMap", { mapId, nodeId: "" });
+      await scene.setFlag(MODULE_ID, "sceneMap", { mapId, nodeId: "", imagePath: null });
       const { node } = getAssignedSceneMap(scene);
-      if (node) await scene.setFlag(MODULE_ID, "sceneMap", { mapId, nodeId: node.id });
+      if (node) await scene.setFlag(MODULE_ID, "sceneMap", {
+        mapId, nodeId: node.id, imagePath: node.sceneId ? null : getSceneMapImagePath(node)
+      });
     }
     ui.notifications.info(mapId ? `Assigned one Scene Map to ${scene.name}.` : `Removed the Scene Map from ${scene.name}.`);
     await this.render({ force: false });
@@ -414,9 +417,12 @@ export class SceneMapApp extends HandlebarsApplicationMixin(ApplicationV2) {
     const titles = game.settings.get(MODULE_ID, "imageTitles");
     let fileName = path.split("/").pop() || "Scene";
     try { fileName = decodeURIComponent(fileName); } catch { /* Keep the original file name. */ }
-    const label = scene?.name || metadata?.title || titles?.[path] || fileName;
+    const defaultLabel = scene?.name || metadata?.title || titles?.[path] || fileName;
+    const defaultCaption = typeof metadata?.description === "string" ? metadata.description.trim() : "";
     return {
-      ...node, path, label, isScene: !!node.sceneId, missing: !!node.sceneId && !scene,
+      ...node, path, defaultLabel, defaultCaption,
+      label: node.mapLabel || defaultLabel, caption: node.mapCaption || defaultCaption,
+      isScene: !!node.sceneId, missing: !!node.sceneId && !scene,
       url: path ? this.gallery?._toServedUrl(path) ?? path : "",
       isVideo: getMediaType(path) === "video",
       party: node.id === map.partyNodeId,
@@ -472,6 +478,58 @@ export class SceneMapApp extends HandlebarsApplicationMixin(ApplicationV2) {
     this._linkMode = !this._linkMode;
     this._linkFrom = "";
     this.render({ force: false });
+  }
+
+  async _choosePlaceImage(target) {
+    const map = this._map();
+    const node = map?.nodes.find((entry) => entry.id === target.dataset.nodeId);
+    if (!node || !game.user?.isGM) return;
+    const { MediaGalleryApp } = await import("./app.js");
+    if (this._imagePicker?.rendered) await this._imagePicker.close();
+    this._imagePicker = new MediaGalleryApp({
+      id: `${MODULE_ID}-image-picker`,
+      window: { title: `Change image for ${this._nodeData(node, map).label}` },
+      pickImage: (path) => this._replacePlaceImage(map.id, node.id, path)
+    });
+    await this._imagePicker.render({ force: true });
+  }
+
+  async _replacePlaceImage(mapId, nodeId, path) {
+    if (typeof path !== "string" || !getMediaType(path)) {
+      ui.notifications.warn("Choose a gallery image or video for this place.");
+      return false;
+    }
+    const saved = await this._editMap(mapId, (map) => {
+      const node = map.nodes.find((entry) => entry.id === nodeId);
+      if (!node) throw new Error("The place was removed from the Scene Map.");
+      node.imageOverride = path;
+    });
+    if (saved) ui.notifications.info("Place image updated.");
+    return saved;
+  }
+
+  async _editPlaceText(target) {
+    const map = this._map();
+    const node = map?.nodes.find((entry) => entry.id === target.dataset.nodeId);
+    if (!node || !game.user?.isGM) return;
+    const place = this._nodeData(node, map);
+    const text = await this._prompt("Edit place text", { editPlaceText: true, place },
+      "Save", (_event, button) => ({
+        mapLabel: button.form.elements.mapLabel.value.trim(),
+        mapCaption: button.form.elements.mapCaption.value.trim()
+      }));
+    if (!text) return;
+    // Saving one field should leave the other free to follow its source text.
+    const changes = {};
+    if (text.mapLabel !== place.label) changes.mapLabel = text.mapLabel === place.defaultLabel ? "" : text.mapLabel;
+    if (text.mapCaption !== place.caption) changes.mapCaption = text.mapCaption === place.defaultCaption ? "" : text.mapCaption;
+    if (!Object.keys(changes).length) return;
+    const saved = await this._editMap(map.id, (latest) => {
+      const current = latest.nodes.find((entry) => entry.id === node.id);
+      if (!current) throw new Error("This place was removed from the Scene Map.");
+      Object.assign(current, changes);
+    });
+    if (saved) ui.notifications.info("Place text saved.");
   }
 
   async _visitNode(target) {
@@ -546,6 +604,7 @@ export class SceneMapApp extends HandlebarsApplicationMixin(ApplicationV2) {
         const place = entry.nodes.find((candidate) => candidate.id === node.id);
         if (!place) throw new Error("The place for this Scene was removed.");
         place.sceneState = sceneState;
+        place.imageOverride = "";
         place.path = sceneState.background.src || place.path;
         place.tokens = attachments;
       });
@@ -735,9 +794,9 @@ export class SceneMapApp extends HandlebarsApplicationMixin(ApplicationV2) {
   }
 
   _pointerDown(event) {
-    if (this._drag || ![0, 1].includes(event.button)) return;
+    if (this._drag || ![0, 1].includes(event.button) || event.target.closest("button")) return;
     const handle = event.target.closest("[data-role='node-handle']");
-    if (!handle && event.target.closest(".mg-map-node, .mg-map-link, .mg-map-route-menu, button, input, select, .mg-map-empty")) return;
+    if (!handle && event.target.closest(".mg-map-node, .mg-map-link, .mg-map-route-menu, input, select, .mg-map-empty")) return;
     const map = this._map();
     if (!map) return;
     event.preventDefault();
@@ -826,7 +885,11 @@ export class SceneMapApp extends HandlebarsApplicationMixin(ApplicationV2) {
       const media = event.dataTransfer?.getData(MEDIA_DRAG_TYPE);
       if (media) {
         const paths = JSON.parse(media);
-        if (Array.isArray(paths)) await this.addImages(paths, position);
+        if (!Array.isArray(paths)) return;
+        const nodeId = event.target.closest(".mg-map-node")?.dataset.nodeId;
+        if (!nodeId) await this.addImages(paths, position);
+        else if (paths.length === 1) await this._replacePlaceImage(mapId, nodeId, paths[0]);
+        else ui.notifications.warn("Drop one gallery image to replace this place's artwork.");
         return;
       }
       const raw = event.dataTransfer?.getData("text/plain");
@@ -853,6 +916,7 @@ export class SceneMapApp extends HandlebarsApplicationMixin(ApplicationV2) {
   }
 
   async close(options = {}) {
+    if (this._imagePicker?.rendered) await this._imagePicker.close();
     await this._saveQueue;
     return super.close(options);
   }

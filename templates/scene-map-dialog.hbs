@@ -5,6 +5,17 @@
   </div>
   <p class="hint">Each map saves its own images, connections, layout, and group location with this world.</p>
 {{/if}}
+{{#if editPlaceText}}
+  <div class="form-group">
+    <label for="mg-place-label">Place name</label>
+    <div class="form-fields"><input id="mg-place-label" name="mapLabel" type="text" value="{{place.label}}" autofocus></div>
+  </div>
+  <div class="form-group stacked">
+    <label for="mg-place-caption">Image caption</label>
+    <textarea id="mg-place-caption" name="mapCaption" rows="3">{{place.caption}}</textarea>
+  </div>
+  <p class="hint">These edits apply only to this place on this map. Clear a field to use its default text.</p>
+{{/if}}
 {{#if assignMap}}
   <div class="form-group">
     <label for="mg-assigned-map">Assigned Scene Map</label>

@@ -24,12 +24,19 @@ export function getAssignedSceneMap(scene) {
   if (!map) return { map: null, node: null };
   const path = getSceneBackground(scene)?.path ?? "";
   const matches = (node) => node.sceneId ? node.sceneId === scene.id
-    : !!path && (node.sceneState?.background.src ?? node.path) === path;
+    : !!path && getSceneMapImagePath(node) === path;
   // Explicit identity distinguishes places which happen to use the same image.
-  const node = map.nodes.find((entry) => entry.id === assignment.nodeId && matches(entry))
+  const node = map.nodes.find((entry) => entry.id === assignment.nodeId
+    && (matches(entry) || isDisplayedBeforeReplacement(entry, path, assignment)))
     ?? map.nodes.find((entry) => entry.id === map.partyNodeId && matches(entry))
     ?? map.nodes.find(matches) ?? null;
   return { map, node };
+}
+
+function isDisplayedBeforeReplacement(node, live, assignment) {
+  // Editing the current place leaves its previous artwork on the canvas until travel.
+  return !node.sceneId && !!node.imageOverride && !!live
+    && live === (assignment.imagePath ?? node.sceneState?.background.src ?? node.path);
 }
 
 export function getSceneMapDirection(from, to) {
@@ -39,6 +46,7 @@ export function getSceneMapDirection(from, to) {
 // Keep return artwork on the document whose background is temporarily replaced
 // (a Scene in v13 or a particular Level in v14). An empty string is valid art.
 export function getSceneMapImagePath(node, scene, map) {
+  if (node.imageOverride) return node.imageOverride;
   if (node.sceneState) return node.sceneState.background.src || "";
   if (!node.sceneId || !scene) return node.path;
   const document = getSceneBackgroundDocument(scene);
@@ -50,7 +58,8 @@ export function getSceneMapImagePath(node, scene, map) {
   const assignment = scene.getFlag(MODULE_ID, "sceneMap");
   if (map && assignment?.mapId === map.id && assignment.nodeId !== node.id && (scene.levels?.size ?? 1) <= 1) {
     const current = map.nodes.find((entry) => entry.id === assignment.nodeId);
-    if (current && !current.sceneId && live === getSceneMapImagePath(current)) return node.path;
+    if (current && !current.sceneId && (live === getSceneMapImagePath(current)
+      || isDisplayedBeforeReplacement(current, live, assignment))) return node.path;
   }
   return live;
 }
@@ -58,7 +67,7 @@ export function getSceneMapImagePath(node, scene, map) {
 export function getSceneMapNodeLabel(node) {
   const scene = node.sceneId && game.scenes.get(node.sceneId);
   if (scene) return (!game.user.isGM && scene.navName?.trim()) || scene.name;
-  const path = node.sceneState?.background.src || node.path;
+  const path = getSceneMapImagePath(node) || node.path;
   const metadata = game.settings.get(MODULE_ID, "imageMetadata")?.[path];
   const title = game.settings.get(MODULE_ID, "imageTitles")?.[path];
   let name = path.split("/").pop() || "Scene";
@@ -104,6 +113,9 @@ export function normalizeSceneMaps(value) {
       if (!path && !sceneId) return [];
       nodeIds.add(node.id);
       return [{ id: node.id, path, sceneId, x: coordinate(node.x), y: coordinate(node.y),
+        imageOverride: typeof node.imageOverride === "string" ? node.imageOverride.trim() : "",
+        mapLabel: typeof node.mapLabel === "string" ? node.mapLabel.trim() : "",
+        mapCaption: typeof node.mapCaption === "string" ? node.mapCaption.trim() : "",
         tokens: normalizeTokens(node.tokens), sceneState: normalizeSceneMapState(node.sceneState) }];
     });
     const pairs = new Set();

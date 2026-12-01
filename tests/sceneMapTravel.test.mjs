@@ -1,7 +1,8 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 import { MODULE_ID, RETURN_IMAGE_FLAG } from "../scripts/settings.js";
-import { getAssignedSceneMap, getSceneMapImagePath, getSceneMapNodeLabel } from "../scripts/sceneMapData.js";
+import { getAssignedSceneMap, getSceneMapImagePath, getSceneMapNodeLabel, writeSceneMaps } from "../scripts/sceneMapData.js";
+import { preloadLinkedSceneMapDestinations } from "../scripts/sceneMapPreload.js";
 import { getSceneBackgroundDocument, setSceneBackground } from "../scripts/sceneBackground.js";
 import { travelSceneMap } from "../scripts/sceneMapTravel.js";
 
@@ -142,3 +143,56 @@ test("player marker labels use the Scene navigation name and fall back to the Sc
   cave.navName = "";
   assert.equal(getSceneMapNodeLabel(map.nodes[3]), "Ambush by Wolves");
 });
+
+test("replacing artwork at the current place keeps its routes usable and preloads the new image for the return trip", async () => {
+  const { gate, travel, background, map } = fixture();
+  await travel("gate", "river");
+  // An existing world can have an assignment from before image replacement was supported.
+  await gate.setFlag(MODULE_ID, "sceneMap", { mapId: map.id, nodeId: "river" });
+  const replace = (path) => writeSceneMaps(([latest]) => {
+    latest.nodes.find((node) => node.id === "river").imageOverride = path;
+  });
+  await replace("river-dusk.webp");
+  assert.equal(background.background.src, "river.webp");
+  assert.equal(getAssignedSceneMap(gate).node.id, "river");
+  await travel("river", "hill");
+  const textures = [];
+  foundry.canvas.loadTexture = async (path) => { textures.push(path); return {}; };
+  await preloadLinkedSceneMapDestinations();
+  assert.ok(textures.includes("river-dusk.webp"));
+  assert.ok(!textures.includes("river.webp"));
+  await travel("hill", "river");
+  assert.equal(background.background.src, "river-dusk.webp");
+  await replace("river-night.webp");
+  const current = getAssignedSceneMap(gate);
+  assert.equal(current.node.id, "river");
+  assert.equal(current.map.partyNodeId, "river");
+  assert.deepEqual(current.map.links, map.links);
+  await travel("river", "gate");
+  assert.equal(background.background.src, "current-gate.webp");
+});
+
+for (const generation of [13, 14]) {
+  test(`v${generation} linked and saved Scenes use replacement artwork on arrival`, async () => {
+    const { cave, map, travel } = fixture(generation);
+    const node = map.nodes.find((entry) => entry.id === "cave");
+    node.imageOverride = "cave-night.webp";
+    await travel("gate", "cave");
+    assert.equal(canvas.scene, cave);
+    assert.equal(getSceneBackgroundDocument(cave).background.src, "cave-night.webp");
+    await travel("cave", "gate");
+    await writeSceneMaps(([latest]) => {
+      const saved = latest.nodes.find((entry) => entry.id === "cave");
+      saved.sceneState = { width: 1000, background: { src: "snapshot.webp", alpha: 0.5 } };
+      saved.imageOverride = "cave-sunrise.webp";
+    });
+    const updates = [];
+    const document = getSceneBackgroundDocument(cave);
+    const update = document.update.bind(document);
+    document.update = (changes, options) => { updates.push(changes); return update(changes, options); };
+    await travel("gate", "cave");
+    assert.equal(document.background.src, "cave-sunrise.webp");
+    assert.ok(updates.some((changes) => changes["background.alpha"] === 0.5));
+    assert.equal(getAssignedSceneMap(cave).node.sceneId, cave.id);
+  });
+}

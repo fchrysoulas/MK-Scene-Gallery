@@ -2,7 +2,7 @@
   <article
     class="mg-thumb {{#if selected}}is-selected{{/if}} {{#if folderSelected}}is-folder-selected{{/if}}"
     data-path="{{path}}"
-    draggable="true"
+    draggable="{{#if @root.pickingImage}}false{{else}}true{{/if}}"
     title="{{path}} — Left-click to select; right-click for Scene Details"
     tabindex="0"
     {{#if selected}}aria-current="true"{{/if}}
@@ -51,6 +51,7 @@
         <i class="{{#if favorite}}fas{{else}}far{{/if}} fa-star" aria-hidden="true"></i>
       </button>
       <div class="mg-hover-actions">
+        {{#unless @root.pickingImage}}
         <button type="button" class="mg-action" data-action="add-to-scene-map"
           data-path="{{path}}" title="Add to Scene Map" aria-label="Add {{label}} to Scene Map">
           <i class="fas fa-diagram-project" aria-hidden="true"></i>
@@ -59,6 +60,7 @@
           data-path="{{path}}" title="Move to virtual folder" aria-label="Move {{label}} to virtual folder">
           <i class="fas fa-folder-open" aria-hidden="true"></i>
         </button>
+        {{/unless}}
         <button
           type="button"
           class="mg-action"
@@ -69,6 +71,7 @@
         >
           <i class="fas fa-expand" aria-hidden="true"></i>
         </button>
+        {{#unless @root.pickingImage}}
         <button
           type="button"
           class="mg-action"
@@ -80,14 +83,17 @@
         >
           <i class="fas fa-image" aria-hidden="true"></i>
         </button>
+        {{/unless}}
       </div>
     </div>
     <div class="mg-card-name-row">
+      {{#unless @root.pickingImage}}
       <button type="button" class="mg-select-image" data-action="toggle-folder-image-selection"
         data-path="{{path}}" aria-label="Select {{label}} for grouping" title="Select for grouping"
         aria-pressed="{{#if folderSelected}}true{{else}}false{{/if}}">
         <i class="{{#if folderSelected}}fas fa-square-check{{else}}far fa-square{{/if}}" aria-hidden="true"></i>
       </button>
+      {{/unless}}
       <div class="mg-name" title="{{label}}">{{label}}</div>
     </div>
     {{#if tags.length}}

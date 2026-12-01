@@ -109,7 +109,7 @@ export const GalleryVirtualizationMixin = (Base) => class extends Base {
 
     const revision = this._galleryWindowRevision = (this._galleryWindowRevision ?? 0) + 1;
     const html = await foundry.applications.handlebars.renderTemplate(GALLERY_GRID_TEMPLATE, {
-      ...data, visibleFiles: data.visible
+      ...data, visibleFiles: data.visible, pickingImage: !!this._pickImage
     });
     if (this._isClosing || this._galleryDragging || revision !== this._galleryWindowRevision
       || this._galleryScrollElement !== scroll || !host.isConnected) return;

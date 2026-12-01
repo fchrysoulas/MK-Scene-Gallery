@@ -2,7 +2,16 @@
 
 All notable changes to MK-Scene-Gallery are documented here.
 
-## Unreleased
+## 0.16.0
+
+- Change a Scene Map place's artwork from a gallery picker or by dropping one
+  image onto the place, preserving routes, characters, layout, and saved state.
+- Edit place names and image captions independently for each map, with empty
+  fields falling back to the original text.
+- Group Scene Map controls, show Scene assignments above the map, and use the
+  place image for travel with a separate indicator for the group's location.
+- Preserve native Scene artwork across image visits and return trips, and
+  check destination images and attached Actors before leaving the current place.
 
 - Restrict route buttons to GMs. Show arrow-only markers with destination names
   on hover; player-visible routes remain passive markers for players.

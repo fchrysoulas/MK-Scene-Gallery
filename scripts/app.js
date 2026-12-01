@@ -69,6 +69,18 @@ export class MediaGalleryApp extends GalleryVirtualizationMixin(GalleryFoldersMi
       minimizable: true
     },
     actions: {
+      "use-selected-image": async function (event, target) {
+        if (!this._pickImage || this._pickingImage || !this._selectedImagePath) return;
+        this._pickingImage = true;
+        target.disabled = true;
+        try {
+          if (await this._pickImage(this._selectedImagePath)) await this.close();
+        } finally {
+          this._pickingImage = false;
+          target.disabled = false;
+        }
+      },
+      "cancel-image-picker": function () { return this.close(); },
       "open-scene-map": async function () {
         await this._openSceneMap();
       },
@@ -158,13 +170,14 @@ export class MediaGalleryApp extends GalleryVirtualizationMixin(GalleryFoldersMi
     }
   };
 
-  constructor(options = {}) {
+  constructor({ pickImage, ...options } = {}) {
     const savedPosition = getSavedWindowPosition();
     const requestedPosition = options.position && typeof options.position === "object"
       ? options.position
       : {};
     const position = { ...savedPosition, ...requestedPosition };
     super(Object.keys(position).length ? { ...options, position } : options);
+    this._pickImage = pickImage;
 
     this.files = [];
     this.filter = "";
@@ -256,7 +269,7 @@ export class MediaGalleryApp extends GalleryVirtualizationMixin(GalleryFoldersMi
     this._indexRunId += 1;
     this.loading = false;
     this._indexPromise = null;
-    await this._saveWindowPosition();
+    if (!this._pickImage) await this._saveWindowPosition();
     if (this._searchRenderTimer) {
       clearTimeout(this._searchRenderTimer);
       this._searchRenderTimer = null;
@@ -1033,6 +1046,8 @@ export class MediaGalleryApp extends GalleryVirtualizationMixin(GalleryFoldersMi
     return {
       baseDir,
       recursive,
+      pickingImage: !!this._pickImage,
+      canUseImage: filteredPaths.has(this._selectedImagePath),
       imageTitleFontSize: this._getImageTitleFontSize(),
       transitionEffects: Object.entries(TRANSITION_EFFECTS).map(([value, label]) => ({
         value, label, selected: value === getBackgroundTransitionEffect()
@@ -1299,6 +1314,7 @@ export class MediaGalleryApp extends GalleryVirtualizationMixin(GalleryFoldersMi
   }
 
   _onClose(options) {
+    this._pickImage = null;
     for (const [hookName, hookId] of this._sceneHookIds) {
       Hooks.off(hookName, hookId);
     }

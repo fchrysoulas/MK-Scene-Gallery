@@ -70,6 +70,7 @@ export function travelSceneMap({ mapId, nodeId, scene, gallery, fromNodeId }) {
     const latestNode = normalizeSceneMaps(game.settings.get(MODULE_ID, "sceneMaps"))
       .find((entry) => entry.id === mapId)?.nodes.find((entry) => entry.id === nodeId);
     if (!latestNode) throw new Error("This Scene Map place was removed while traveling.");
+    if (latestNode.imageOverride !== node.imageOverride) throw new Error("The destination image changed. Choose the route again.");
     const tokens = await prepareSceneMapTokens(destination, latestNode);
     validateRoute();
     const useSceneTransition = !!(direction || node.sceneId || getFadeToBlackBeforeTransition());
@@ -92,27 +93,33 @@ export function travelSceneMap({ mapId, nodeId, scene, gallery, fromNodeId }) {
         await destination.view();
       }
       if (node.sceneState) {
-        await applySceneMapState(destination, node.sceneState, { updateOptions });
-        if (node.sceneState.background.src) await gallery._recordRecentlyDisplayed(node.sceneState.background.src);
+        const state = node.imageOverride
+          ? { ...node.sceneState, background: { ...node.sceneState.background, src: imagePath } }
+          : node.sceneState;
+        await applySceneMapState(destination, state, { updateOptions });
+        if (imagePath) await gallery._recordRecentlyDisplayed(imagePath);
         const restored = getSceneBackgroundDocument(destination);
         if (node.sceneId && typeof restored.getFlag(MODULE_ID, RETURN_IMAGE_FLAG) === "string") {
           await restored.unsetFlag(MODULE_ID, RETURN_IMAGE_FLAG);
         }
-      } else if (node.sceneId && background && (typeof departure === "string" || imagePath !== (background.background?.src || ""))) {
-        // Clear the return image in the same native update that restores it.
-        const restored = await updateBackgroundDocumentWithTransition(background, {
-          "background.src": imagePath || (background.documentName === "Level" ? "" : null),
-          [`flags.${MODULE_ID}.-=${RETURN_IMAGE_FLAG}`]: null
-        }, updateOptions);
-        if (!restored) throw new Error("The native Scene artwork could not be restored.");
-      } else if (!node.sceneId && !await gallery._displayImage(node.path, destination, updateOptions)) {
+      } else if (node.sceneId) {
+        const document = node.imageOverride ? getSceneBackgroundDocument(destination) : background;
+        if (document && (typeof document.getFlag(MODULE_ID, RETURN_IMAGE_FLAG) === "string" || imagePath !== (document.background?.src || ""))) {
+          // Clear the return image in the same native update that restores it.
+          const restored = await updateBackgroundDocumentWithTransition(document, {
+            "background.src": imagePath || (document.documentName === "Level" ? "" : null),
+            [`flags.${MODULE_ID}.-=${RETURN_IMAGE_FLAG}`]: null
+          }, updateOptions);
+          if (!restored) throw new Error("The native Scene artwork could not be restored.");
+        }
+      } else if (!await gallery._displayImage(imagePath, destination, updateOptions)) {
         throw new Error("The destination image could not be displayed.");
       }
       await loadSceneMapTokens(destination, mapId, latestNode, tokens);
       if (node.sceneState) await restoreSceneMapView(destination, node.sceneState);
       const destinationMapId = getAssignedSceneMap(destination).map?.id;
       if (destinationMapId === mapId || (fromNodeId && !destinationMapId)) {
-        await destination.setFlag(MODULE_ID, "sceneMap", { mapId, nodeId });
+        await destination.setFlag(MODULE_ID, "sceneMap", { mapId, nodeId, imagePath: node.sceneId ? null : imagePath });
       }
       await writeSceneMaps((maps) => {
         const latest = maps.find((entry) => entry.id === mapId);

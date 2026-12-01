@@ -1,32 +1,40 @@
 <div class="mg-map-wrap">
   <header class="mg-map-toolbar">
-    <label class="mg-map-picker">
-      <i class="fas fa-diagram-project" aria-hidden="true"></i>
-      <span class="sr-only">Scene Map</span>
-      <select data-role="map-select" aria-label="Scene Map" {{#unless hasMap}}disabled{{/unless}}>
-        {{#each maps}}<option value="{{id}}" {{#if selected}}selected{{/if}}>{{name}}</option>{{else}}
-          <option>No Scene Maps yet</option>
-        {{/each}}
-      </select>
-    </label>
-    <button type="button" data-action="new-map" title="Create Scene Map"><i class="fas fa-plus" aria-hidden="true"></i> New map</button>
-    <button type="button" data-action="rename-map" title="Rename Scene Map" aria-label="Rename Scene Map" {{#unless hasMap}}disabled{{/unless}}><i class="fas fa-pen" aria-hidden="true"></i></button>
-    <button type="button" data-action="duplicate-map" title="Duplicate Scene Map" aria-label="Duplicate Scene Map" {{#unless hasMap}}disabled{{/unless}}><i class="fas fa-copy" aria-hidden="true"></i></button>
-    <button type="button" data-action="delete-map" class="mg-map-danger" title="Delete Scene Map" aria-label="Delete Scene Map" {{#unless hasMap}}disabled{{/unless}}><i class="fas fa-trash" aria-hidden="true"></i></button>
-    <span class="mg-map-toolbar-spacer"></span>
-    <button type="button" data-action="open-gallery"><i class="fas fa-images" aria-hidden="true"></i> Gallery</button>
-    <button type="button" data-action="add-scene" {{#unless hasMap}}disabled{{/unless}}><i class="fas fa-map" aria-hidden="true"></i> Add Scene</button>
+    <div class="mg-map-controls" role="group" aria-label="Manage Scene Maps">
+      <label class="mg-map-picker">
+        <span class="sr-only">Scene Map</span>
+        <select data-role="map-select" aria-label="Scene Map" {{#unless hasMap}}disabled{{/unless}}>
+          {{#each maps}}<option value="{{id}}" {{#if selected}}selected{{/if}}>{{name}}</option>{{else}}
+            <option>No Scene Maps yet</option>
+          {{/each}}
+        </select>
+      </label>
+      <button type="button" data-action="new-map" title="Create Scene Map" aria-label="New map"><i class="fas fa-plus" aria-hidden="true"></i><span class="mg-map-button-label">New map</span></button>
+      <button type="button" data-action="rename-map" title="Rename Scene Map" aria-label="Rename Scene Map" {{#unless hasMap}}disabled{{/unless}}><i class="fas fa-pen" aria-hidden="true"></i></button>
+      <button type="button" data-action="duplicate-map" title="Duplicate Scene Map" aria-label="Duplicate Scene Map" {{#unless hasMap}}disabled{{/unless}}><i class="fas fa-copy" aria-hidden="true"></i></button>
+      <button type="button" data-action="delete-map" class="mg-map-danger" title="Delete Scene Map" aria-label="Delete Scene Map" {{#unless hasMap}}disabled{{/unless}}><i class="fas fa-trash" aria-hidden="true"></i></button>
+    </div>
+    <div class="mg-map-controls" role="group" aria-label="Edit map">
+      <button type="button" data-action="open-gallery" title="Open gallery" aria-label="Gallery"><i class="fas fa-images" aria-hidden="true"></i><span class="mg-map-button-label">Gallery</span></button>
+      <button type="button" data-action="add-scene" title="Add Foundry Scene" aria-label="Add Scene" {{#unless hasMap}}disabled{{/unless}}><i class="fas fa-map" aria-hidden="true"></i><span class="mg-map-button-label">Add Scene</span></button>
+      <button type="button" data-action="link-mode" class="{{#if linkMode}}is-active{{/if}}" aria-pressed="{{#if linkMode}}true{{else}}false{{/if}}" {{#unless hasNodes}}disabled{{/unless}}>
+        <i class="fas {{#if linkMode}}fa-check{{else}}fa-link{{/if}}" aria-hidden="true"></i> {{#if linkMode}}Done linking{{else}}Link images{{/if}}
+      </button>
+      <button type="button" data-action="assign-map" title="Assign a map to the selected Foundry Scene" aria-label="Assign to Scene"><i class="fas fa-diagram-project" aria-hidden="true"></i><span class="mg-map-button-label">Assign to Scene</span></button>
+    </div>
+    <div class="mg-map-controls mg-map-zoom" role="group" aria-label="Map view">
+      <button type="button" data-action="zoom-out" title="Zoom out" aria-label="Zoom out"><i class="fas fa-minus" aria-hidden="true"></i></button>
+      <output data-role="map-zoom" aria-label="Map zoom">100%</output>
+      <button type="button" data-action="zoom-in" title="Zoom in" aria-label="Zoom in"><i class="fas fa-plus" aria-hidden="true"></i></button>
+      <button type="button" data-action="fit-map" title="Fit map in window" aria-label="Fit map in window"><i class="fas fa-expand" aria-hidden="true"></i><span class="mg-map-button-label">Fit</span></button>
+    </div>
   </header>
-  <div class="mg-map-tools">
-    <button type="button" data-action="assign-map" title="Assign one Scene Map to the selected Foundry Scene">Assign to Scene</button>
-    <button type="button" data-action="link-mode" class="{{#if linkMode}}is-active{{/if}}" aria-pressed="{{#if linkMode}}true{{else}}false{{/if}}" {{#unless hasNodes}}disabled{{/unless}}>
-      <i class="fas {{#if linkMode}}fa-check{{else}}fa-link{{/if}}" aria-hidden="true"></i> {{#if linkMode}}Done linking{{else}}Link images{{/if}}
-    </button>
+  <div class="mg-map-info">
+    <div class="mg-map-assignment" role="status" aria-label="Scene Map assignment">
+      <span>Selected Scene: <strong>{{selectedScene}}</strong></span>
+      <span>Assigned map: <strong>{{assignedMapName}}</strong></span>
+    </div>
     <p class="mg-map-instruction" aria-live="polite">{{instruction}}</p>
-    <button type="button" data-action="zoom-out" title="Zoom out" aria-label="Zoom out"><i class="fas fa-minus" aria-hidden="true"></i></button>
-    <output data-role="map-zoom" aria-label="Map zoom">100%</output>
-    <button type="button" data-action="zoom-in" title="Zoom in" aria-label="Zoom in"><i class="fas fa-plus" aria-hidden="true"></i></button>
-    <button type="button" data-action="fit-map" title="Fit map in window"><i class="fas fa-expand" aria-hidden="true"></i> Fit</button>
   </div>
   <div class="mg-map-body">
     <section class="mg-map-viewport {{#if linkMode}}is-linking{{/if}}" aria-label="Scene Map canvas" tabindex="0">
@@ -49,15 +57,21 @@
           {{#if party}}<span class="mg-map-party"><i class="fas fa-people-group" aria-hidden="true"></i> Group here</span>{{/if}}
           <div class="mg-map-node-handle" data-role="node-handle" title="Drag to arrange {{label}}">
             <i class="fas {{#if isScene}}fa-map{{else}}fa-image{{/if}}" aria-hidden="true"></i>
-            <span>{{label}}</span><i class="fas fa-grip-vertical" aria-hidden="true"></i>
+            <span>{{label}}</span>
+            <button type="button" data-action="change-place-image" data-node-id="{{id}}"
+              title="Change image from gallery" aria-label="Change image for {{label}}"><i class="fas fa-images" aria-hidden="true"></i></button>
+            <button type="button" class="mg-map-edit-text" data-action="edit-place-text" data-node-id="{{id}}"
+              title="Edit place text" aria-label="Edit place text for {{label}}"><i class="fas fa-pen" aria-hidden="true"></i></button>
+            <i class="fas fa-grip-vertical" aria-hidden="true"></i>
           </div>
           <button type="button" class="mg-map-image" data-action="visit-node" data-node-id="{{id}}"
             title="{{#if @root.linkMode}}Choose {{label}} to link{{else}}{{#if isScene}}Activate Scene: {{label}}{{else}}Display {{label}} on the selected Scene{{/if}}{{/if}}"
-            aria-label="{{#if @root.linkMode}}Link {{label}}{{else}}Travel to {{label}}{{/if}}">
+            aria-label="{{#if @root.linkMode}}Link {{label}}{{else}}Travel to {{label}}{{/if}}" {{#if caption}}aria-describedby="mg-map-caption-{{id}}"{{/if}}>
             {{#if url}}
               {{#if isVideo}}<video src="{{url}}" muted playsinline preload="metadata" aria-label="{{label}}"></video>
               {{else}}<img src="{{url}}" alt="{{label}}" draggable="false" loading="lazy">{{/if}}
             {{else}}<i class="fas fa-map" aria-hidden="true"></i>{{/if}}
+            {{#if caption}}<span class="mg-map-caption" id="mg-map-caption-{{id}}" title="{{caption}}">{{caption}}</span>{{/if}}
             {{#if missing}}<span class="mg-map-missing">Scene removed</span>{{/if}}
           </button>
           <footer>
@@ -65,9 +79,6 @@
               title="{{#if hasSavedScene}}Update{{else}}Save{{/if}} this place from {{#if isScene}}its linked Scene{{else}}the selected Scene{{/if}}: background, grid, view, and all actor tokens"
               aria-label="{{#if hasSavedScene}}Update saved Scene for{{else}}Save Scene for{{/if}} {{label}}" {{#unless canSaveScene}}disabled{{/unless}}>
               <i class="fas fa-floppy-disk" aria-hidden="true"></i> {{#if hasSavedScene}}Update{{else}}Save{{/if}}
-            </button>
-            <button type="button" data-action="group-here" data-node-id="{{id}}" title="{{#if isScene}}Activate Scene: {{label}}{{else}}Display {{label}} on the selected Scene{{/if}} and move the group here" aria-label="Move group to {{label}}">
-              <i class="fas fa-people-group" aria-hidden="true"></i> Group here
             </button>
             <button type="button" data-action="node-characters" data-node-id="{{id}}" title="Characters attached to {{label}}" aria-label="Characters attached to {{label}}: {{tokenCount}}"><i class="fas fa-user" aria-hidden="true"></i> {{tokenCount}}</button>
             <button type="button" data-action="remove-node" data-node-id="{{id}}" class="mg-map-danger" title="Remove from map" aria-label="Remove {{label}} from map"><i class="fas fa-xmark" aria-hidden="true"></i></button>
@@ -105,7 +116,7 @@
           <h3>{{characterNode.label}}</h3>
           <button type="button" data-action="close-characters" title="Close Characters" aria-label="Close Characters"><i class="fas fa-xmark" aria-hidden="true"></i></button>
         </header>
-        <p>Drop Actors here or onto this place. Characters appear when you load the place with its image or Group here button.</p>
+        <p>Drop Actors here or onto this place. Click the place image to travel there with its characters.</p>
         <button type="button" data-action="save-node-scene" data-node-id="{{characterNode.id}}" {{#unless characterNode.canSaveScene}}disabled{{/unless}}>
           <i class="fas fa-floppy-disk" aria-hidden="true"></i> {{#if characterNode.hasSavedScene}}Update saved Scene{{else}}Save Scene{{/if}}
         </button>
@@ -128,6 +139,5 @@
   <footer class="mg-map-status">
     <span><i class="fas fa-people-group" aria-hidden="true"></i> Group: <strong>{{partyLabel}}</strong></span>
     <span>{{nodeCount}} places &middot; {{linkCount}} connections</span>
-    <span title="Image nodes change the selected/viewed Scene's background. Foundry Scene nodes activate their linked Scene.">Selected Scene: <strong>{{selectedScene}}</strong> &middot; Assigned map: <strong>{{assignedMapName}}</strong></span>
   </footer>
 </div>
