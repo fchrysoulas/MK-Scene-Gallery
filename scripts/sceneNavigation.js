@@ -102,7 +102,7 @@ export class SceneNavigation extends HandlebarsApplicationMixin(ApplicationV2) {
     const center = { x: bounds.x + bounds.width / 2, y: bounds.y + bounds.height / 2 };
     const placed = [];
     for (const route of this._routes ?? []) {
-      const button = this.element.querySelector(`[data-node-id="${route.nodeId}"]`);
+      const button = this.element.querySelector(`[data-node-id="${CSS.escape(route.nodeId)}"]`);
       const point = getSceneMapBoundaryPoint(bounds, route.direction);
       if (!button || !point) continue;
       const size = button.getBoundingClientRect();

@@ -2,7 +2,7 @@
   {{#each routes}}
     {{#if canTravel}}
       <button type="button" class="mg-scene-route {{#if hiddenRoute}}is-gm-only{{/if}}" data-action="travel" data-node-id="{{nodeId}}"
-        title="Travel to {{label}}{{#if hiddenRoute}} (hidden from players){{/if}}"
+        title="{{label}}"
         aria-label="Travel to {{label}}{{#if hiddenRoute}} (hidden from players){{/if}}">
     {{else}}
       <span class="mg-scene-route is-passive" data-node-id="{{nodeId}}" role="img"

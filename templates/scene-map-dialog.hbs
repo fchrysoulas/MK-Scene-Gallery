@@ -1,3 +1,10 @@
+{{#if importMap}}
+  <div class="form-group">
+    <label for="mg-map-import-file">Scene Map JSON file</label>
+    <div class="form-fields"><input id="mg-map-import-file" name="mapFile" type="file" accept=".json,application/json" required></div>
+  </div>
+  <p class="hint">Import creates a new map, restores its packaged media, and creates copies of linked Scenes and Actors. Actor imports require the same game system.</p>
+{{/if}}
 {{#if editName}}
   <div class="form-group">
     <label for="mg-scene-map-name">Map name</label>

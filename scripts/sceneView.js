@@ -49,8 +49,8 @@ function refreshSceneView() {
 async function renderSceneViewSettings(app, element) {
   if (!game.user?.isGM) return;
   const root = element?.querySelector ? element : element?.[0];
-  const section = root?.querySelector('[data-tab="basics"], [data-tab="basic"]')
-    ?? root?.querySelector(".window-content") ?? root;
+  // The navigation button has the same data-tab as its panel.
+  const section = root?.querySelector('.tab[data-tab="basics"], .tab[data-tab="basic"]');
   if (!section || section.querySelector("[data-mg-scene-view-bounds]")) return;
   try {
     const mode = app.document.getFlag(MODULE_ID, "viewBounds");

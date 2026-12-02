@@ -2,6 +2,21 @@
 
 All notable changes to MK-Scene-Gallery are documented here.
 
+## 0.17.0
+
+- Export a Scene Map as one JSON file with its artwork, linked and assigned
+  Scenes, attached Actors, and Actors used by Scene tokens. The export also
+  includes journals and playlists referenced by the Scenes.
+- Import the file into another world to recreate those documents and reconnect
+  routes, tokens, and Scene assignments. Existing documents stay untouched.
+  Worlds importing Actors must use the same game system as the source world.
+- Continue importing older map-only files that reference existing documents
+  and media.
+- Show the destination's custom place name when hovering over a Scene route
+  arrow.
+- Keep the Scene view setting inside the Basics panel when editing a Scene,
+  so the tab bar stays at its normal height.
+
 ## 0.16.0
 
 - Change a Scene Map place's artwork from a gallery picker or by dropping one

@@ -133,6 +133,21 @@ test("arrival replaces a deleted map assignment and respects another existing as
   assert.equal(getAssignedSceneMap(cave).map.id, other.id);
 });
 
+test("custom place names label Scene and image arrows for GMs and players", () => {
+  const { map, settings } = fixture();
+  const [scene, image] = map.nodes;
+  settings.set("imageMetadata", { [image.path]: { title: "Gallery title" } });
+  scene.mapLabel = "Town gate";
+  image.mapLabel = "Old ferry";
+  for (const isGM of [true, false]) {
+    game.user.isGM = isGM;
+    assert.equal(getSceneMapNodeLabel(scene), "Town gate");
+    assert.equal(getSceneMapNodeLabel(image), "Old ferry");
+  }
+  image.mapLabel = "";
+  assert.equal(getSceneMapNodeLabel(image), "Gallery title");
+});
+
 test("player marker labels use the Scene navigation name and fall back to the Scene name", () => {
   const { cave, map } = fixture();
   cave.name = "Ambush by Wolves";

@@ -65,6 +65,7 @@ export function getSceneMapImagePath(node, scene, map) {
 }
 
 export function getSceneMapNodeLabel(node) {
+  if (node.mapLabel) return node.mapLabel;
   const scene = node.sceneId && game.scenes.get(node.sceneId);
   if (scene) return (!game.user.isGM && scene.navName?.trim()) || scene.name;
   const path = getSceneMapImagePath(node) || node.path;

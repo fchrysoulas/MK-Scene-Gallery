@@ -3,6 +3,8 @@ import { getMediaType } from "./fileIndex.js";
 import { getSceneBackground } from "./sceneBackground.js";
 import { getAssignedSceneMap, getSceneMapImagePath, normalizeSceneMaps, removeSceneMapNode, toggleSceneMapLink, writeSceneMaps } from "./sceneMapData.js";
 import { captureSceneMapState } from "./sceneMapState.js";
+import { parseSceneMapFile, serializeSceneMap } from "./sceneMapFile.js";
+import { buildSceneMapBundle, restoreSceneMapFile } from "./sceneMapBundle.js";
 import { travelSceneMap } from "./sceneMapTravel.js";
 import {
   getSceneMapTokenSource,
@@ -55,8 +57,16 @@ export class SceneMapApp extends HandlebarsApplicationMixin(ApplicationV2) {
     id: "mk-scene-gallery-scene-map",
     classes: ["mk-scene-gallery", "mg-glass-window", "mg-scene-map-window"],
     position: { width: 1120, height: 760 },
-    window: { title: "Scene Maps", icon: "fas fa-diagram-project", resizable: true, minimizable: true },
+    window: {
+      title: "Scene Maps", icon: "fas fa-diagram-project", resizable: true, minimizable: true,
+      controls: [
+        { action: "import-map", label: "Import Scene Map", icon: "fas fa-file-import" },
+        { action: "export-map", label: "Export Scene Map", icon: "fas fa-file-export" }
+      ]
+    },
     actions: {
+      "import-map": action("_importMap"),
+      "export-map": action("_exportMap"),
       "new-map": action("_createMap"),
       "rename-map": action("_renameMap"),
       "duplicate-map": action("_duplicateMap"),
@@ -233,6 +243,50 @@ export class SceneMapApp extends HandlebarsApplicationMixin(ApplicationV2) {
     if (await this._write((maps) => maps.push(copy))) {
       await this._selectMap(copy.id);
       ui.notifications.info(`Duplicated Scene Map: ${name}.`);
+    }
+  }
+
+  async _exportMap() {
+    if (!game.user?.isGM || this._exporting) return;
+    this._exporting = true;
+    try {
+      const id = this._map()?.id;
+      await this._saveQueue;
+      const map = this._maps().find((entry) => entry.id === id);
+      if (!map) {
+        ui.notifications.warn("Select a Scene Map to export.");
+        return;
+      }
+      const name = map.name.replace(/[^\p{L}\p{N}_-]+/gu, "-").replace(/^-+|-+$/g, "") || map.id;
+      ui.notifications.info("Collecting Scene Map documents and media…");
+      const bundle = await buildSceneMapBundle(map);
+      foundry.utils.saveDataToFile(serializeSceneMap(map, bundle), "application/json", `scene-map-${name}.json`);
+      ui.notifications.info("Scene Map download started.");
+    } catch (error) {
+      console.error(`${MODULE_ID} | Could not package Scene Map`, error);
+      ui.notifications.error(error.message || "Could not export the Scene Map.");
+    } finally {
+      this._exporting = false;
+    }
+  }
+
+  async _importMap() {
+    if (!game.user?.isGM || this._importing) return;
+    this._importing = true;
+    try {
+      const file = await this._prompt("Import Scene Map", { importMap: true }, "Import",
+        (_event, button) => button.form.elements.mapFile.files[0]);
+      if (!file) return;
+      const parsed = parseSceneMapFile(await file.text());
+      if (parsed.bundle) ui.notifications.info("Restoring Scene Map documents and media…");
+      const imported = await restoreSceneMapFile(parsed);
+      await this._selectMap(imported.id);
+      ui.notifications.info("Scene Map imported.");
+    } catch (error) {
+      console.error(`${MODULE_ID} | Could not import Scene Map`, error);
+      ui.notifications.error(error.message || "Could not read the Scene Map file.");
+    } finally {
+      this._importing = false;
     }
   }
 

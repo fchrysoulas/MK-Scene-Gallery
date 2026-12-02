@@ -155,6 +155,19 @@ Layouts, links, and group locations are saved with the world and shared by GMs.
 Opening or switching Scene Maps automatically fits every place in the canvas,
 including when reopening a minimized window.
 
+Open the **⋮** menu in the Scene Maps window title bar and choose **Export Scene
+Map** to download the selected map as JSON. Choose **Import Scene Map** to open
+a file as a new map. The JSON includes the media files, linked and assigned
+Foundry Scenes, attached Actors, and Actors used by Scene tokens. It also
+carries place text, layout, route visibility, group location, image presets,
+and saved Scene snapshots. Journals and playlists linked by a Scene or an
+image preset travel with it, including Scene note destinations. The destination GM imports the file into a world
+using the same game system. Import uploads the media under that world's data
+folder and connects the new map to fresh copies of the Scenes and Actors.
+Existing maps and documents keep their IDs. Older map-only JSON files still
+import and use their original references. Install any game system or modules
+needed for the documents' behavior in the destination world.
+
 Use a gallery image's **Add to Scene Map** button, or select several images and
 use **Add to Scene Map** in the selection bar. With multiple maps, choose the
 destination in the dialog. You can also drag gallery images onto the map; adding
@@ -184,7 +197,8 @@ Use **Assign to Scene** to choose the single Scene Map assigned to the
 selected/viewed Foundry Scene, or choose **None** to remove its assignment.
 Display a place from the assigned map to identify the Scene's current location.
 On the active Scene, connected places appear as arrow-only markers along the
-image edges. Hover over an arrow to see its destination's name. Markers stay
+image edges. Hover over an arrow to see the destination's place name from the
+assigned map. A place without a custom name uses its usual Scene or image label. Markers stay
 within reach while panning or zooming. Only the GM can click an arrow to move
 the group. Players see passive arrows for visible routes. The GM sees all
 routes; dashed markers are hidden from players.
