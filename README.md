@@ -245,6 +245,11 @@ limits on or off for that Scene. Limits also apply when loading a saved view,
 traveling between Scenes, or resizing the browser. A screen with a different
 aspect ratio may show only part of the padded Scene at the minimum zoom.
 
+When MK-Observer supplies its own camera bounds, its margins apply to the
+designated observer. Other players keep the Gallery's Scene limits. Older
+observer clients skip repeated pan requests that would leave the camera in
+exactly the same position.
+
 Use **Add Scene** or drag a Scene from Foundry's sidebar to link an existing
 world Scene. Clicking its image activates its Scene
 for the players and opens it for the GM. The remove button only removes a node

@@ -1,6 +1,7 @@
 import { MODULE_ID } from "./settings.js";
 
 let registered = false;
+const OBSERVER_ID = "mk-observer";
 
 export function isSceneViewConstrained(scene) {
   if (!scene) return false;
@@ -31,6 +32,10 @@ export function constrainSceneView(view, bounds, viewport) {
 
 function constrainCanvasView(activeCanvas, view) {
   if (!activeCanvas.scene || !isSceneViewConstrained(activeCanvas.scene)) return view;
+  // Observer returns null for ordinary clients and when its own limit is off.
+  const observer = game.modules?.get(OBSERVER_ID);
+  const limited = observer?.active && observer.api?.constrainSceneView?.(view);
+  if (limited && [limited.x, limited.y, limited.scale].every(Number.isFinite) && limited.scale > 0) return limited;
   const dimensions = activeCanvas.dimensions;
   const screen = activeCanvas.app?.renderer?.screen;
   // rect includes Foundry's rounded grid padding; sceneRect only covers the image.
@@ -41,9 +46,38 @@ function constrainCanvasView(activeCanvas, view) {
   });
 }
 
+function sameView(stage, view) {
+  return stage?.pivot?.x === view.x && stage.pivot.y === view.y && stage.scale.x === view.scale;
+}
+
 function refreshSceneView() {
   const activeCanvas = globalThis.canvas;
-  if (activeCanvas?.ready && isSceneViewConstrained(activeCanvas.scene)) activeCanvas.pan({});
+  if (activeCanvas?.ready && isSceneViewConstrained(activeCanvas.scene)
+    && !sameView(activeCanvas.stage, activeCanvas._constrainView({}))) activeCanvas.pan({});
+}
+
+function registerLegacyObserverPan() {
+  const observer = game.modules?.get(OBSERVER_ID);
+  if (!observer?.active || observer.api?.constrainSceneView || game.user?.isGM
+    || !game.settings.settings.has(`${OBSERVER_ID}.observerUserId`)
+    || game.settings.get(OBSERVER_ID, "observerUserId") !== game.user?.id) return;
+  const CanvasClass = foundry.canvas?.Canvas ?? globalThis.Canvas;
+  const original = CanvasClass?.prototype.pan;
+  if (typeof original !== "function") return;
+  // Older observer cameras can request the same unreachable target every frame.
+  // v14 invalidates darkness and vision masks even when pan cannot move the view.
+  function pan(wrapped, ...args) {
+    const [view] = args;
+    if (this.ready && !this.loading && [view?.x, view?.y, view?.scale].every(Number.isFinite)
+      && !sameView(this.stage, view) && sameView(this.stage, this._constrainView(view))) return;
+    return wrapped(...args);
+  }
+  if (globalThis.libWrapper?.register) {
+    const path = foundry.canvas?.Canvas ? "foundry.canvas.Canvas.prototype.pan" : "Canvas.prototype.pan";
+    libWrapper.register(MODULE_ID, path, pan, "MIXED");
+  } else {
+    CanvasClass.prototype.pan = function (...args) { return pan.call(this, original.bind(this), ...args); };
+  }
 }
 
 async function renderSceneViewSettings(app, element) {
@@ -92,6 +126,7 @@ export function registerSceneViewHooks() {
     };
   }
   registered = true;
+  Hooks.once("ready", registerLegacyObserverPan);
   Hooks.on("renderSceneConfig", renderSceneViewSettings);
   Hooks.on("canvasReady", refreshSceneView);
   Hooks.on("updateScene", (scene) => {

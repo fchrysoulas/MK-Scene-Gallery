@@ -35,6 +35,7 @@ function destroyTransition(record) {
   } finally {
     record.backdrop?.remove();
     record.resolve();
+    Hooks.callAll(`${MODULE_ID}.transitionEnded`, record.id);
   }
 }
 
@@ -255,6 +256,7 @@ function prepareSceneTransition(id, sceneId, effect, direction = null, sourceSce
     if (path) setTransitionTarget(record, { path });
     record.timeoutId = setTimeout(() => destroyTransition(record), TRANSITION_TIMEOUT_MS);
     transitions.set(id, record);
+    Hooks.callAll(`${MODULE_ID}.transitionStarted`, id);
     let fadeReady = Promise.resolve();
     if (fadeToBlack) {
       if (direction) {

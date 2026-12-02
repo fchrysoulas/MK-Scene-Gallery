@@ -2,6 +2,14 @@
 
 All notable changes to MK-Scene-Gallery are documented here.
 
+## 0.17.1
+
+- Stop repeated pan requests from refreshing lighting and vision on a
+  stationary MK-Observer camera at a Scene boundary. This addresses a source
+  of pulsing and dimming for observers on Foundry v14.
+- Respect MK-Observer's camera limits when it supplies them and announce the
+  start and end of local Scene transitions so it can suspend camera tracking.
+
 ## 0.17.0
 
 - Export a Scene Map as one JSON file with its artwork, linked and assigned
